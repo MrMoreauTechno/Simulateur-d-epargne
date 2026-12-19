@@ -66,7 +66,7 @@ function drawBars(cur) {
 
 function group(cur, y, keyFn) {
   const out = new Map(), m = y * 12;
-  S.accounts.forEach((a, i) => keyFn(a, cur.accs[i].vals[m]).forEach(([k, v, c]) => {
+  S.accounts.forEach((a, i) => keyFn(a, cur.accs[i].vals[m], i).forEach(([k, v, c]) => {
     if (v <= 0.005) return;
     const o = out.get(k) || { v: 0, c }; o.v += v; out.set(k, o);
   }));
@@ -93,7 +93,9 @@ function drawDonuts(cur) {
     ? [[RISKS.secure, v * (1 - a.ucShare / 100), RISK_COL.secure], [RISKS.balanced, v * a.ucShare / 100, RISK_COL.balanced]]
     : [[RISKS[a.risk], v, RISK_COL[a.risk]]]));
   let n = 0;
-  drawDonut('cLines', group(cur, y, (a, v) => {
+  drawDonut('cLines', group(cur, y, (a, v, i) => {
+    const lv = cur.accs[i].lineVals;
+    if (lv && a.kind !== 'av') return cur.accs[i].names.map((nm, k) => [nm, lv[y * 12][k], CAT[n++ % CAT.length]]);
     const lines = (a.detail || []).filter(d => lw(d) > 0), tot = lines.reduce((s, d) => s + lw(d), 0);
     if (!lines.length || !tot) return [[a.name.replace(/ \(.*\)/, ''), v, a.color]];
     const part = a.kind === 'av' ? v * a.ucShare / 100 : v;

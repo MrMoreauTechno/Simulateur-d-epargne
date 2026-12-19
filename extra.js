@@ -23,6 +23,13 @@ function renderPea() {
   $('#peaStatus').innerHTML = f.html;
   $('#peaKpi').innerHTML = [['Valeur du PEA', eur(v), ''], ['Capital versé', eur(b), ''], ['Gains', (v - b >= 0 ? '+' : '−') + eur(Math.abs(v - b)), v - b >= 0 ? 'pos' : 'neg'],
     ['Impôt si retrait', eur(t), 'neg'], ['Net perçu', eur(v - t), '']].map(([l, x, c]) => `<div class="kpi"><small>${l}</small><strong class="num ${c}" style="font-size:20px">${x}</strong><span>en ${2026 + S.selYear}</span></div>`).join('');
+  const L = (a.detail || []).filter(d => lw(d) > 0), raw = L.reduce((t, d) => t + lw(d), 0), k = a.balance / (raw || 1);
+  const rate0 = accRate(S, a);
+  $('#peaLines').innerHTML = `<thead><tr><th>Ligne</th><th>Valeur auj.</th><th>PRU × qté</th><th>Plus-value auj.</th><th>Croissance</th><th>Valeur ${2026 + S.selYear}</th></tr></thead><tbody>` + L.map((d, n) => {
+    const val = lw(d) * k, cost = +d.qty > 0 && +d.pru > 0 ? d.qty * d.pru : null, r = lnum(d.rate) !== null ? lnum(d.rate) / 100 : (d.liquid ? 0 : rate0);
+    const k2 = acc.names ? acc.names.indexOf(d.name) : -1, atN = k2 >= 0 ? acc.lineVals[m][k2] : v * lw(d) / raw;
+    return `<tr><td>${esc(d.name)}${d.liquid ? ' <span class="tag">liquidités</span>' : ''}</td><td>${eur(val)}</td><td>${cost === null ? '–' : eur(cost)}</td><td class="${cost !== null && val - cost < 0 ? 'neg' : 'pos'}">${cost === null ? '–' : (val - cost >= 0 ? '+' : '−') + eur(Math.abs(val - cost))}</td><td>${pc(100 * r)}</td><td>${eur(atN)}</td></tr>`;
+  }).join('') + '</tbody>';
   if (!box.open) return;
   const step = 12, pts = []; for (let k = 0; k <= S.horizon * 12; k += step) pts.push(k);
   const mark = f.adv ? pts.findIndex(k => monthDate(k) >= f.adv) : -1;
@@ -34,8 +41,9 @@ function renderPea() {
   if (S.mode === 'compare' && bul) ds.push({ label: 'Valeur (bulle IA)', data: pts.map(k => bul.accs[i].vals[k]), borderColor: css('--bad'), borderDash: [8, 5], borderWidth: 2, pointRadius: 0, tension: 0.25 });
   if (mark >= 0) ds.push({ label: 'Avantage fiscal (5 ans)', data: pts.map((k, n) => n === mark ? acc.vals[k] : null), borderColor: css('--warn'), backgroundColor: css('--warn'), showLine: false, pointRadius: 8, pointStyle: 'rectRot' });
   mk('cPea', { type: 'line', data: { labels: pts.map(k => String(2026 + k / 12)), datasets: ds }, options: baseOpts() });
-  const lines = (a.detail || []).filter(d => lw(d) > 0), tot = lines.reduce((s, d) => s + lw(d), 0);
-  const map = new Map(); lines.forEach((d, n) => map.set(d.name, { v: v * lw(d) / tot, c: CAT[n % CAT.length] }));
+  const map = new Map();
+  if (acc.lineVals) acc.names.forEach((nm, k) => map.set(nm, { v: acc.lineVals[m][k], c: CAT[k % CAT.length] }));
+  else { const lines = (a.detail || []).filter(d => lw(d) > 0), tot = lines.reduce((s, d) => s + lw(d), 0); lines.forEach((d, n) => map.set(d.name, { v: v * lw(d) / tot, c: CAT[n % CAT.length] })); }
   drawDonut('cPeaDonut', map);
 }
 

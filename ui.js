@@ -54,13 +54,17 @@ const sw = (label, path, on) => `<label class="chk"><span class="sw"><input type
 const info = (t) => `<span class="info" tabindex="0" role="note" aria-label="${esc(t)}">i<span class="tip">${esc(t)}</span></span>`;
 
 function detailEditor(i, a) {
-  const amt = a.kind !== 'av', key = amt ? 'amount' : 'w';
-  const rows = (a.detail || []).map((d, j) => `<div class="det">
-    <input class="in" data-path="accounts.${i}.detail.${j}.name" value="${esc(d.name)}" aria-label="Ligne">
-    <div class="in-suf"><input class="in" type="number" min="0" step="${amt ? 10 : 1}" data-path="accounts.${i}.detail.${j}.${key}" value="${d[key] ?? 0}" aria-label="${amt ? 'Montant' : 'Poids'}"><i>${amt ? '€' : '%'}</i></div>
-    <button class="x" data-act="delDet" data-i="${i}" data-j="${j}" aria-label="Supprimer la ligne">✕</button></div>`).join('');
+  const amt = a.kind !== 'av', key = amt ? 'amount' : 'w', P = `accounts.${i}.detail.`;
+  const rows = (a.detail || []).map((d, j) => `<div class="line">
+    <div class="det"><input class="in" data-path="${P}${j}.name" value="${esc(d.name)}" aria-label="Ligne">
+    <div class="in-suf"><input class="in" type="number" min="0" step="${amt ? 10 : 1}" data-path="${P}${j}.${key}" value="${d[key] ?? 0}" aria-label="${amt ? 'Valeur actuelle' : 'Poids'}"><i>${amt ? '€' : '%'}</i></div>
+    <button class="x" data-act="delDet" data-i="${i}" data-j="${j}" aria-label="Supprimer la ligne">✕</button></div>
+    ${amt ? `<div class="row3"><label class="fld"><span>Quantité</span><input class="in" type="number" min="0" step="any" data-path="${P}${j}.qty" value="${d.qty ?? ''}" placeholder="0"></label>
+      <label class="fld"><span>PRU (€)</span><input class="in" type="number" min="0" step="any" data-path="${P}${j}.pru" value="${d.pru ?? ''}" placeholder="0"></label>
+      <label class="fld"><span>Croissance %/an</span><input class="in" type="number" step="0.1" data-path="${P}${j}.rate" value="${d.rate ?? ''}" placeholder="auto"></label></div>
+      <label class="chk"><input type="checkbox" data-path="${P}${j}.liquid" ${d.liquid ? 'checked' : ''}> Ligne de liquidités (non touchée par la bulle)</label>` : ''}</div>`).join('');
   const sum = (a.detail || []).reduce((t, d) => t + (+d.amount || 0), 0);
-  return `<div class="sub">Détail éditable ${amt ? '(montant par ligne)' : '(poids)'}</div>${rows}<button class="btn ghost" data-act="addDet" data-i="${i}">+ Ligne</button>` +
+  return `<div class="sub">Lignes ${amt ? '(valeur actuelle, PRU, croissance)' : '(poids)'}</div>${amt ? `<p class="muted small" style="margin:0">Valeur actuelle = quantité × cours du jour. Le PRU sert à calculer vos plus-values (donc l'impôt). Croissance vide = taux du compte.</p>` : ''}${rows}<button class="btn ghost" data-act="addDet" data-i="${i}">+ Ligne</button>` +
     (amt ? sw('Solde du compte = somme des lignes', `accounts.${i}.sumLines`, a.sumLines) + `<div class="muted small">Total des lignes : <b id="sum-${i}">${eur(sum, 2)}</b></div>` : '');
 }
 function syncSum(i) {
@@ -182,6 +186,7 @@ document.addEventListener('input', (e) => {
   if (t.type === 'checkbox') v = t.checked;
   else if (t.type === 'number' || t.type === 'range') { v = parseFloat(t.value); if (!Number.isFinite(v)) v = 0; v = Math.max(-1e9, Math.min(1e9, v)); }
   else v = String(t.value).slice(0, 80);
+  if (/\.detail\.\d+\.(rate|qty|pru)$/.test(t.dataset.path) && t.value === '') v = /rate$/.test(t.dataset.path) ? null : 0;
   if (t.tagName === 'SELECT' && (v === 'true' || v === 'false')) v = v === 'true';
   else if (t.tagName === 'SELECT' && v !== '' && !isNaN(+v)) v = +v;
   if (!/^(accounts\.\d+\.|charges\.\d+\.|profile\.|tax\.|income\.|bubble\.|lj\.|split\.|auto\.|rates\.|horizon|selYear|netLine|cashSeuil|adv\.)/.test(t.dataset.path)) return;

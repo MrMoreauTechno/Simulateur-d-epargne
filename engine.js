@@ -148,6 +148,21 @@ function shockOf(S, a) {
   return 0;
 }
 
+/* Lignes PEA / CTO : PRU, quantité, croissance propre, liquidités */
+const lnum = (x) => (x === null || x === undefined || x === '' ? null : +x);
+function lineSpec(a) {
+  if ((a.kind !== 'pea' && a.kind !== 'cto') || !Array.isArray(a.detail)) return null;
+  const L = a.detail.filter(d => (+d.amount || 0) > 0);
+  return L.length && L.some(d => d.liquid || lnum(d.rate) !== null) ? L : null;
+}
+function pruBasis(a) {
+  if ((a.kind !== 'pea' && a.kind !== 'cto') || !Array.isArray(a.detail)) return +a.balance || 0;
+  const L = a.detail.filter(d => (+d.amount || 0) > 0);
+  if (!L.some(d => +d.qty > 0 && +d.pru > 0)) return +a.balance || 0;
+  const raw = L.reduce((t, d) => t + (+d.amount || 0), 0), pru = L.reduce((t, d) => t + (+d.qty > 0 && +d.pru > 0 ? d.qty * d.pru : +d.amount || 0), 0);
+  return raw > 0 ? pru * (+a.balance || 0) / raw : +a.balance || 0;
+}
+
 function simulate(S, scen) {
   _ir = irRate(S);
   const N = S.horizon * 12, B = budget(S), bub = scen === 'bulle' && S.bubble.year <= S.horizon;
@@ -155,11 +170,22 @@ function simulate(S, scen) {
   const A = S.accounts.map(a => {
     const d = bub ? shockOf(S, a) : 0;
     const extra = d > 0 ? Math.pow(Math.pow(1 / (1 - d), S.bubble.recoverShare / 100), 1 / R) - 1 : 0;
-    return { a, v: +a.balance || 0, b: +a.balance || 0, rate: accRate(S, a), open: true, drop: d, extra };
+    const rate = accRate(S, a), spec = lineSpec(a), bal = +a.balance || 0;
+    let lines = null, names = null;
+    if (spec) {
+      const tot = spec.reduce((t, l) => t + (+l.amount || 0), 0);
+      names = spec.map(l => l.name);
+      lines = spec.map(l => ({ v: bal * (+l.amount || 0) / tot, liquid: !!l.liquid, rate: lnum(l.rate) !== null ? lnum(l.rate) / 100 : (l.liquid ? 0 : rate) }));
+    }
+    return { a, v: bal, b: pruBasis(a), rate, open: true, drop: d, extra, lines, names };
   });
   const find = k => A.find(x => x.a.kind === k && x.open);
-  const res = { N, accs: A.map(x => ({ id: x.a.id, vals: [x.v], basis: [x.b], tax: [taxAt(S, x.a, x.v, x.b, 0)] })) };
-  const add = (x, c) => { if (x && c > 0) { x.v += c; x.b += c; } return c > 0 && x ? c : 0; };
+  const res = { N, accs: A.map(x => ({ id: x.a.id, vals: [x.v], basis: [x.b], tax: [taxAt(S, x.a, x.v, x.b, 0)], names: x.names, lineVals: x.lines ? [x.lines.map(l => l.v)] : null })) };
+  const credit = (x, c) => {
+    x.v += c; x.b += c;
+    if (x.lines) { const tot = x.lines.reduce((t, l) => t + l.v, 0), tg = x.lines.filter(l => !l.liquid); if (tot > 0 && c > 0) x.lines.forEach(l => { l.v += c * l.v / tot; }); else (tg[0] || x.lines[0]).v += c; }
+  };
+  const add = (x, c) => { if (x && c > 0) credit(x, c); return c > 0 && x ? c : 0; };
   const dispatch = (amt, full) => {
     if (amt <= 0) return;
     const cash = find('cash');
@@ -178,17 +204,17 @@ function simulate(S, scen) {
     const rec = bub && m > shockM && m <= shockM + R;
     A.forEach(x => {
       if (!x.open) return;
-      let g = Math.pow(1 + x.rate, 1 / 12) - 1;
-      if (rec && x.drop) g = (1 + g) * (1 + x.extra) - 1;
-      x.v *= 1 + g;
+      const gm = (r, ex) => { let g = Math.pow(1 + r, 1 / 12) - 1; if (rec && x.drop && ex) g = (1 + g) * (1 + x.extra) - 1; return g; };
+      if (x.lines) { x.lines.forEach(l => { l.v *= 1 + gm(l.rate, !l.liquid); }); x.v = x.lines.reduce((t, l) => t + l.v, 0); }
+      else x.v *= 1 + gm(x.rate, true);
     });
-    if (bub && m === shockM) A.forEach(x => { if (x.open && x.drop) x.v *= 1 - x.drop; });
+    if (bub && m === shockM) A.forEach(x => { if (x.open && x.drop) { if (x.lines) { x.lines.forEach(l => { if (!l.liquid) l.v *= 1 - x.drop; }); x.v = x.lines.reduce((t, l) => t + l.v, 0); } else x.v *= 1 - x.drop; } });
     let pool = 0;
     A.forEach(x => {
       let c = +x.a.monthly || 0;
       if (!x.open || c <= 0) return;
       if (x.a.cap) { const room = Math.max(0, x.a.cap - x.v); if (c > room) { pool += c - room; c = room; } }
-      x.v += c; x.b += c;
+      credit(x, c);
     });
     const cash = find('cash');
     if (S.auto.on) dispatch(pool + Math.max(0, B.surplus), true);
@@ -197,10 +223,11 @@ function simulate(S, scen) {
     const lj = find('livretJ');
     if (lj && S.lj.close && monthDate(m) >= new Date(S.lj.date + 'T00:00:00Z')) {
       const tgt = find(S.lj.target === 'pea' ? 'pea' : 'livretA') || cash;
-      tgt.v += lj.v; tgt.b += lj.v; lj.v = 0; lj.b = 0; lj.open = false;
+      const ljv = lj.v; credit(tgt, ljv); lj.v = 0; lj.b = 0; lj.open = false;
     }
     A.forEach((x, i) => {
       res.accs[i].vals.push(x.v); res.accs[i].basis.push(x.b); res.accs[i].tax.push(taxAt(S, x.a, x.v, x.b, m));
+      if (x.lines) res.accs[i].lineVals.push(x.lines.map(l => l.v));
     });
   }
   const sum = f => Array.from({ length: N + 1 }, (_, m) => res.accs.reduce((t, a) => t + f(a, m), 0));
