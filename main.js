@@ -89,10 +89,11 @@ function update() {
   S.bubble.year = Math.min(S.bubble.year, S.horizon);
   save();
   if (window.claude && window.claude.hot) window.claude.hot.snapshot(() => ({ S }));
+  setRateCap(S.rateCap);
   std = simulate(S, 'std'); bul = S.mode === 'std' ? null : simulate(S, 'bulle');
   cur = S.mode === 'bulle' ? bul : std;
   renderIrBox(); syncHeader(); renderKpis(); renderBudgetSum(); renderTable(); renderWd();
-  ensureHist(); refreshHist(); renderPea(); renderHistPea(); renderAdvice(); renderXAll();
+  ensureHist(); refreshHist(); renderPea(); renderHistPea(); renderAdvice(); renderXAll(); renderExtra3();
   drawLine(std, bul, cur); drawBars(cur); drawDonuts(cur);
   $('#subtitle').textContent = `Horizon ${S.horizon} an${S.horizon > 1 ? 's' : ''} · ${S.mode === 'std' ? 'scénario standard' : S.mode === 'bulle' ? 'éclatement bulle IA' : 'standard et bulle IA'}`;
 }
@@ -102,5 +103,5 @@ function start(data) {
   $('#catalog').innerHTML = CATALOG.map(c => `<option value="${esc(c.n)}">${esc(c.type)} · ${esc(c.grp)}</option>`).join(''); load(data || {}); renderAll(); update(); }
 window.claude && window.claude.hot && window.claude.hot.ready ? window.claude.hot.ready(start) : start((window.claude && window.claude.hot && window.claude.hot.data) || {});
 
-['peaView', 'advice', 'xInc', 'xPrj', 'xImm', 'xCas'].forEach(id => $('#' + id).addEventListener('toggle', () => { if (std) update(); }));
+['peaView', 'advice', 'xInc', 'xPrj', 'xImm', 'xCas', 'goalsCard'].forEach(id => $('#' + id).addEventListener('toggle', () => { if (std) update(); }));
 document.addEventListener('keydown', (e) => { const r = e.target.closest && e.target.closest('tr[data-act]'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); r.click(); } });

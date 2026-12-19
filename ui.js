@@ -35,7 +35,8 @@ function validate(s) {
     if (a.detail && !Array.isArray(a.detail)) a.detail = [];
     (a.detail || []).forEach(x => { x.fn = Math.min(1000, Math.max(0, Math.round(+x.fn) || 0)); x.fe = Math.min(10, Math.max(1, Math.round(+x.fe) || 2)); x.fl = /^\d{4}-\d{2}-\d{2}$/.test(x.fl || '') ? x.fl : ''; x.fy = x.fy === true; });
   });
-  s.lineScen = pick(s.lineScen, ['prudent', 'central', 'favorable'], 'central');
+  s.showFav = s.showFav === true; s.rateCap = Math.min(40, Math.max(3, +s.rateCap || 15));
+  s.lineScen = pick(s.lineScen, ['prudent', 'central', 'favorable'], 'central'); if (!s.showFav && s.lineScen === 'favorable') s.lineScen = 'central';
   if (!s.hist || typeof s.hist !== 'object' || Array.isArray(s.hist)) s.hist = {};
   s.adv = Object.assign({ profile: 'equilibre', manual: false, amount: 0 }, s.adv); s.adv.profile = pick(s.adv.profile, ADV.map(p => p.k), 'equilibre');
   s.accounts.forEach((a, i) => { if (a.sumLines && Array.isArray(a.detail)) a.balance = Math.round(a.detail.reduce((t, d) => t + (+d.amount || 0), 0) * 100) / 100; });
@@ -100,7 +101,8 @@ function modelSummary(d) {
     return `${rel}<div class="small">Historique : ${[5, 10, 20].map(p => `${p} ans ${h.per[p] === null ? '–' : r(h.per[p])}`).join(' · ')}</div>`;
   };
   const fundPart = (x) => `<div class="small">${esc(x.diag || 'Renseignez les données financières.')}</div>${x.fin ? finTable(x.fin) : ''}${x.noAuto ? '<div class="small neg">Croissance non calculable (perte ou donnée manquante) : saisissez-la.</div>' : ''}`;
-  const rates = `<div class="small">Prudent <b>${r(f.prudent)}</b> · central <b>${r(f.central)}</b> · favorable <b>${r(f.favorable)}</b></div>`;
+  const cp = (v) => (v > RATE_CAP ? RATE_CAP : v < -RATE_CAP ? -RATE_CAP : v), capd = [f.prudent, f.central, S.showFav ? f.favorable : 0].some(v => Math.abs(v) > RATE_CAP);
+  const rates = `<div class="small">Prudent <b>${r(cp(f.prudent))}</b> · central <b>${r(cp(f.central))}</b>${S.showFav ? ` · favorable <b>${r(cp(f.favorable))}</b>` : ''}</div>${capd ? `<div class="small neg">Taux plafonné à ${RATE_CAP} %/an dans la simulation : une croissance plus forte sur la durée est peu réaliste.</div>` : ''}`;
   if (f.mode === 'hist') return f.empty ? '<span class="muted small">Ajoutez au moins une source avec un rendement.</span>' : histPart(f) + rates;
   if (f.mode === 'fund') return fundPart(f) + rates;
   const tag = f.used === 'mix' ? '<span class="tag">données croisées</span>' : '<span class="tag w">données non croisées</span>';
@@ -156,7 +158,7 @@ function accountBody(a, i) {
     `<div class="row">${fld('Date de clôture', 'lj.date', S.lj.date, { type: 'date' })}${sel('Transfert vers', 'lj.target', S.lj.target, [['livretA', 'Livret A'], ['pea', 'PEA']])}</div>`;
   if (a.kind === 'pea') h += fld('Date d’ouverture du PEA (à renseigner)', 'tax.peaOpen', S.tax.peaOpen, { type: 'date' }) + `<div id="peaInfo" class="callout ok">${peaFiscal().html}</div><button class="btn primary" data-act="openPea">Ouvrir le visuel PEA</button>` + detailEditor(i, a);
   if (a.kind === 'cto') h += detailEditor(i, a);
-  if (a.kind === 'pea' || a.kind === 'cto') h += sel('Scénario des lignes (historique et fondamentaux)', 'lineScen', S.lineScen, [['prudent', 'Prudent'], ['central', 'Central'], ['favorable', 'Favorable']]);
+  if (a.kind === 'pea' || a.kind === 'cto') h += sel('Scénario des lignes (historique et fondamentaux)', 'lineScen', S.lineScen, [['prudent', 'Prudent'], ['central', 'Central'], ...(S.showFav ? [['favorable', 'Favorable']] : [])]) + `<div class="row">${fld('Plafond de croissance d’une ligne', 'rateCap', S.rateCap, { suf: '%/an', step: 1 })}${sw('Afficher le scénario favorable', 'showFav', S.showFav)}</div><p class="muted small" style="margin:0">Le scénario favorable est masqué par défaut : sur 10 ou 20 ans, des taux très élevés donnent des montants irréalistes. Les taux de lignes sont aussi plafonnés.</p>`;
   if (a.kind === 'av') h += fld('Date d’ouverture (ancienneté fiscale)', p + 'openDate', a.openDate, { type: 'date' }) +
     `<label class="fld"><span>Répartition : <b id="ucLbl">${100 - a.ucShare} % fonds en euros / ${a.ucShare} % unités de compte</b></span><input type="range" min="0" max="100" step="5" data-path="${p}ucShare" value="${a.ucShare}"></label>` +
     `<div class="muted small">Unités de compte modélisées à 60 % actions monde et 40 % obligations.</div>` + detailEditor(i, a);
@@ -247,7 +249,7 @@ function renderBubble() {
     `<p class="muted small" style="margin:0">L'assurance-vie subit la baisse du PEA au prorata de ses unités de compte.</p>`;
 }
 
-function renderAll() { renderAccounts(); renderBudget(); renderRates(); renderTax(); renderBubble(); syncRates(); if (typeof renderXForms === 'function') renderXForms(); }
+function renderAll() { renderAccounts(); renderBudget(); renderRates(); renderTax(); renderBubble(); syncRates(); if (typeof renderXForms === 'function') renderXForms(); if (typeof renderGoalForms === 'function') renderGoalForms(); }
 
 function newId() { return 'x' + Math.random().toString(36).slice(2, 7); }
 const TPL = {
@@ -272,12 +274,13 @@ document.addEventListener('input', (e) => {
   if (/\.model\.(agg|per|pick|mode|unit|cur)$/.test(t.dataset.path) && t.tagName === 'SELECT') v = String(t.value);
   if (t.tagName === 'SELECT' && (v === 'true' || v === 'false')) v = v === 'true';
   else if (t.tagName === 'SELECT' && v !== '' && !isNaN(+v)) v = +v;
-  if (!/^(accounts\.\d+\.|charges\.\d+\.|profile\.|tax\.|income\.|bubble\.|lj\.|split\.|auto\.|rates\.|horizon|selYear|netLine|cashSeuil|adv\.|x\.|lineScen)/.test(t.dataset.path)) return;
+  if (!/^(accounts\.\d+\.|charges\.\d+\.|profile\.|tax\.|income\.|bubble\.|lj\.|split\.|auto\.|rates\.|horizon|selYear|netLine|cashSeuil|adv\.|x\.|goals\.|showFav|rateCap|lineScen)/.test(t.dataset.path)) return;
   setPath(S, t.dataset.path, v);
   const cm = t.dataset.path.match(/^accounts\.(\d+)\.detail\.(\d+)\.name$/);
   if (cm && /^air liquide$/i.test(v)) { const d0 = S.accounts[+cm[1]].detail[+cm[2]]; if (!d0.fn) { d0.fn = 10; d0.fl = '2026-06-10'; d0.fe = 2; renderAccounts(); } }
   if (cm) { const c = CATALOG.find(x => x.n === v), d = S.accounts[+cm[1]].detail[+cm[2]]; if (c && d.model) { if (c.seed && !d.model.sources.length) { d.model.sources = c.seed.map(s => Object.assign({}, s)); d.model.mode = 'hist'; } renderAccounts(); } }
   if (/\.detail\.\d+\.f[nley]$/.test(t.dataset.path)) refreshModels();
+  if (t.dataset.path === 'showFav') { if (!S.showFav && S.lineScen === 'favorable') S.lineScen = 'central'; renderAccounts(); }
   if (/\.model\.(mode|agg)$/.test(t.dataset.path)) renderAccounts();
   if (/\.model\./.test(t.dataset.path)) refreshModels();
   const lm = t.dataset.path.match(/^accounts\.(\d+)\.detail\.(\d+)\.(qty|price|pru|gain|amount)$/);

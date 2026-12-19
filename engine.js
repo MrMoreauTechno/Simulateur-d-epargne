@@ -25,7 +25,7 @@ const RISKS = { secure: 'Sécurisé', balanced: 'Équilibré', dynamic: 'Dynamiq
 
 function defaultState() {
   return {
-    v: 1, hist: {}, lineScen: 'central', horizon: 10, mode: 'compare', view: 'annual', netLine: false, selYear: 10, cashSeuil: 1500,
+    v: 1, hist: {}, lineScen: 'central', showFav: false, rateCap: 15, horizon: 10, mode: 'compare', view: 'annual', netLine: false, selYear: 10, cashSeuil: 1500,
     income: { base: 1670, primesOn: false, primes: 280 },
     charges: [
       { id: 'c1', name: 'Participation logement', amount: 350, freq: 'mois' },
@@ -228,11 +228,14 @@ function modelInfo(d) {
   return { mode: 'cross', h, f, diff, coherent, used: 'mix', central: mix(h.central, f.central), prudent: mix(h.prudent, f.prudent), favorable: mix(h.favorable, f.favorable),
     note: coherent ? `Cohérent (écart ${diff.toFixed(1).replace('.', ',')} pts) : moyenne ${Math.round((1 - wf) * 100)} % historique et ${Math.round(wf * 100)} % fondamentaux.` : 'Écart important, mais utilisation forcée.' };
 }
+let RATE_CAP = 15;
+function setRateCap(v) { RATE_CAP = Math.min(40, Math.max(3, +v || 15)); }
+const capR = (v) => (v === null || v === undefined ? v : Math.max(-RATE_CAP, Math.min(RATE_CAP, v)));
 function lineGrowth(d, scen) {
   const i = modelInfo(d);
-  if (!i) return lnum(d.rate);
-  if (i.empty || i.central === undefined) return lnum(d.rate);
-  return i[scen || 'central'];
+  if (!i) return capR(lnum(d.rate));
+  if (i.empty || i.central === undefined) return capR(lnum(d.rate));
+  return capR(i[scen || 'central']);
 }
 // Attributions gratuites : 1 action pour fn détenues, tous les fe ans depuis la date fl ; majoration de 10 % si nominatif (fy)
 function freeEvents(d, end) {
@@ -343,4 +346,4 @@ function bubbleImpact(S, std, bul) {
   return { euros, years: euros / avgGain, netEuros: std.net[N] - bul.net[N] };
 }
 
-if (typeof module !== 'undefined') module.exports = { freeEvents, freePlan, finInfo, modelInfo, lineGrowth, estimateIR, irRate, defaultState, simulate, budget, taxAt, bubbleImpact, accRate, PRESETS, TAX, monthDate };
+if (typeof module !== 'undefined') module.exports = { setRateCap, freeEvents, freePlan, finInfo, modelInfo, lineGrowth, estimateIR, irRate, defaultState, simulate, budget, taxAt, bubbleImpact, accRate, PRESETS, TAX, monthDate };

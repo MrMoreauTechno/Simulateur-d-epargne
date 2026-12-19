@@ -73,6 +73,8 @@
   <section class="card"><div class="card-h"><h2>Tableau année par année</h2><button class="btn" data-act="csv">Copier en CSV</button></div>
     <div class="tbl-w"><table id="tbl"></table></div></section>
 
+  <section class="card" id="monthly"><div class="card-h"><h2 id="monthlyT">Évolution mois par mois</h2><span><button class="btn" data-act="yrPrev" aria-label="Année précédente">←</button> <button class="btn" data-act="yrNext" aria-label="Année suivante">→</button></span></div>
+    <div class="card-b"><p class="muted small" style="margin:0">Année consultée : celle du curseur en haut de page ou des flèches. Les gains de chaque mois sont une moyenne lissée, les marchés réels varient bien davantage.</p><div id="monthlyO"></div><div class="chart-box sm" style="padding:0"><canvas id="cMonthly" role="img" aria-label="Évolution mensuelle"></canvas></div></div></section>
   <section class="card"><div class="card-h"><h2>Simuler un retrait</h2><span class="muted small">À l'année consultée, impôt au prorata des gains</span></div>
     <div class="card-b"><div class="row"><label class="fld"><span>Compte</span><select id="wdAcc" class="in"></select></label>
       <label class="fld"><span>Montant retiré</span><div class="in-suf"><input id="wdAmt" class="in" type="number" min="0" step="100" value="5000"><i>€</i></div></label></div>
@@ -89,6 +91,10 @@
       <div class="sub">Projection du montant investi (hors comptes existants, avant impôts)</div><div class="chart-box sm" style="padding:0"><canvas id="cAdvLine" role="img" aria-label="Projection"></canvas></div>
       <p class="muted small" style="margin:0">Fourchette indicative fondée sur les taux de référence du simulateur et une volatilité moyenne par classe d'actifs. Les performances passées ne préjugent pas des résultats futurs.</p></div></details>
 
+  <details class="card" id="goalsCard"><summary><span class="ico">◎</span>Objectifs et priorités<span class="tag">avec avis</span></summary>
+    <div class="card-b"><div class="seg" role="group" aria-label="Vue"><button data-act="goalTab" data-t="goals" aria-pressed="true">Mes objectifs</button><button data-act="goalTab" data-t="prio" aria-pressed="false">Priorités mois, trimestre, année</button></div>
+      <div id="goalsPane"><div id="goalsF" style="display:flex;flex-direction:column;gap:10px"></div><div id="goalsO"></div></div>
+      <div id="prioPane" hidden><div id="prioO"></div></div></div></details>
   <details class="card" id="xInc"><summary><span class="ico">€</span>Revenus d'intérêts, par mois et par an<span class="tag">indépendant</span></summary>
     <div class="card-b"><p class="muted small" style="margin:0">Si vous preniez chaque année les gains de vos comptes comme revenu. Ne modifie rien d'autre.</p>
       <div id="xIncF"></div><div id="xIncO"></div><div class="chart-box sm" style="padding:0"><canvas id="cXInc" role="img" aria-label="Gains annuels par compte"></canvas></div></div></details>
@@ -110,6 +116,7 @@
 <script src="charts.js"></script>
 <script src="extra.js"></script>
 <script src="extra2.js"></script>
+<script src="extra3.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

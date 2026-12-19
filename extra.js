@@ -91,11 +91,11 @@ function renderAdvice() {
     return `<tr data-act="advProfile" data-p="${p.k}" class="${p.k === S.adv.profile ? 'sel' : ''}" tabindex="0"><td>${p.n}</td><td>${pips(i + 1)}</td><td>${pc(100 * r)}</td><td class="neg">${st ? pc(100 * st, 0) : '0 %'}</td><td>${eur(fv(c, r, H))}</td></tr>`;
   }).join('') + '</tbody>';
   const p = ADV.find(x => x.k === S.adv.profile) || ADV[2], idx = ADV.indexOf(p) + 1, r = advRate(p), vol = advVol(p);
-  const lo = Math.max(-0.05, r - 0.4 * vol), hi = r + 0.4 * vol;
+  const lo = Math.max(-0.05, r - 0.4 * vol), hi0 = r + 0.4 * vol, hi = S.showFav ? hi0 : r;
   const parts = Object.keys(p.w).filter(k => p.w[k] > 0);
   $('#advText').innerHTML = `<h3 style="font-size:16px">${idx}. ${p.n} ${pips(idx)}</h3>
     <p><b>Pour qui :</b> ${p.who}</p><p><b>Pourquoi cette répartition :</b> ${p.why}</p><p><b>Ce que ça coûte :</b> ${p.cost}</p>
-    <p class="muted small">Horizon conseillé : ${p.hz}. En ${H} an${H > 1 ? 's' : ''}, en versant ${eur(c)} par mois : capital versé ${eur(c * 12 * H)}, estimation centrale ${eur(fv(c, r, H))}, fourchette ${eur(fv(c, lo, H))} à ${eur(fv(c, hi, H))} (avant impôts).</p>
+    <p class="muted small">Horizon conseillé : ${p.hz}. En ${H} an${H > 1 ? 's' : ''}, en versant ${eur(c)} par mois : capital versé ${eur(c * 12 * H)}, estimation centrale ${eur(fv(c, r, H))}, ${S.showFav ? 'fourchette' : 'du scénario prudent à l’estimation centrale :'} ${eur(fv(c, lo, H))} à ${eur(fv(c, hi, H))} (avant impôts).</p>
     <div class="sub">Répartition de ${eur(c)} par mois</div>` + parts.map(k => `<div class="sumrow"><span><span class="dot" style="background:${ASSET[k][1]};display:inline-block;margin-right:6px"></span>${ASSET[k][0]}</span><b class="num">${eur(c * p.w[k] / 100)} (${p.w[k]} %)</b></div>`).join('');
   if (!$('#advice').open) return;
   const map = new Map(parts.map(k => [ASSET[k][0], { v: c * p.w[k] / 100, c: ASSET[k][1] }]));
@@ -105,7 +105,7 @@ function renderAdvice() {
     { label: 'Capital versé', data: ys.map(y => c * 12 * y), borderColor: '#2F80ED', borderWidth: 2, pointRadius: 0 },
     { label: 'Scénario prudent', data: ys.map(y => fv(c, lo, y)), borderColor: css('--bad'), borderDash: [5, 4], borderWidth: 2, pointRadius: 0, tension: 0.25 },
     { label: 'Estimation centrale', data: ys.map(y => fv(c, r, y)), borderColor: css('--ink'), borderWidth: 3, pointRadius: 0, tension: 0.25 },
-    { label: 'Scénario favorable', data: ys.map(y => fv(c, hi, y)), borderColor: css('--good'), borderDash: [5, 4], borderWidth: 2, pointRadius: 0, tension: 0.25 }] }, options: baseOpts() });
+    ...(S.showFav ? [{ label: 'Scénario favorable', data: ys.map(y => fv(c, hi, y)), borderColor: css('--good'), borderDash: [5, 4], borderWidth: 2, pointRadius: 0, tension: 0.25 }] : [])] }, options: baseOpts() });
 }
 
 /* ---------- Suivi de mes valeurs (historique des relevés) ---------- */
