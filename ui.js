@@ -35,7 +35,7 @@ function validate(s) {
     if (a.detail && !Array.isArray(a.detail)) a.detail = [];
     (a.detail || []).forEach(x => { x.fn = Math.min(1000, Math.max(0, Math.round(+x.fn) || 0)); x.fe = Math.min(10, Math.max(1, Math.round(+x.fe) || 2)); x.fl = /^\d{4}-\d{2}-\d{2}$/.test(x.fl || '') ? x.fl : ''; x.fy = x.fy === true; });
   });
-  s.unf = Object.assign({ on: false, amount: 2000 }, s.unf); s.unf.on = s.unf.on === true; s.unf.amount = Math.min(50000, Math.max(0, +s.unf.amount || 0));
+  s.unf = Object.assign({ on: false, amount: 1000 }, s.unf); s.unf.on = s.unf.on === true; s.unf.amount = Math.min(50000, Math.max(0, +s.unf.amount || 0));
   s.showFav = s.showFav === true; s.rateCap = Math.min(40, Math.max(3, +s.rateCap || 15));
   s.lineScen = pick(s.lineScen, ['prudent', 'central', 'favorable'], 'central'); if (!s.showFav && s.lineScen === 'favorable') s.lineScen = 'central';
   if (!s.hist || typeof s.hist !== 'object' || Array.isArray(s.hist)) s.hist = {};
@@ -198,7 +198,7 @@ function renderBudget() {
     <button class="btn ghost" data-act="addCharge">+ Ajouter une charge</button>
     <p class="muted small" style="margin:0">Charges pré-remplies à titre d'exemple : adaptez-les à votre situation.</p>
     <div class="sub">Imprévus de l'année</div>${sw('Prévoir une provision pour imprévus (réparation, santé, impôt…)', 'unf.on', S.unf.on)}
-    <div class="row">${fld('Montant annuel', 'unf.amount', S.unf.amount, { suf: '€/an', step: 100 })}${sel('Repère', 'unf.preset', [1000, 2000, 3600].includes(+S.unf.amount) ? S.unf.amount : '', [['', 'Personnalisé'], [1000, 'Année calme : 1 000 €'], [2000, 'Moyenne : 2 000 €'], [3600, 'Année difficile : 3 600 €']])}</div>
+    <div class="row">${fld('Montant annuel', 'unf.amount', S.unf.amount, { suf: '€/an', step: 100 })}${sel('Repère', 'unf.preset', [1000, 2000, 3600].includes(+S.unf.amount) ? S.unf.amount : '', [['', 'Personnalisé'], [1000, 'Base retenue : 1 000 €'], [2000, 'Moyenne d’enquête : 2 000 €'], [3600, 'Année difficile : 3 600 €']])}</div>
     <p class="muted small" style="margin:0">Repères : une enquête de 2016 donnait environ 2 000 € d'imprévus par an et par personne concernée, et une autre a mesuré 3 624 € en 2020, année de crise. Ces chiffres sont anciens et très variables : ajustez-les. La provision est ajoutée à vos charges lissées, donc elle réduit le surplus à répartir.</p>`;
   $('#autoBox').innerHTML = `${sw('Répartition automatique du surplus', 'auto.on', S.auto.on)}
     <p class="muted small" style="margin:0">Ordre : trésorerie jusqu'au seuil, Livret A jusqu'au plafond, puis le reste selon la clé ci-dessous.</p>
@@ -253,7 +253,7 @@ function renderBubble() {
     `<p class="muted small" style="margin:0">L'assurance-vie subit la baisse du PEA au prorata de ses unités de compte.</p>`;
 }
 
-function renderAll() { renderAccounts(); renderBudget(); renderRates(); renderTax(); renderBubble(); syncRates(); if (typeof renderXForms === 'function') renderXForms(); if (typeof renderGoalForms === 'function') renderGoalForms(); }
+function renderAll() { renderAccounts(); renderBudget(); renderRates(); renderTax(); renderBubble(); syncRates(); if (typeof renderXForms === 'function') renderXForms(); if (typeof renderGoalForms === 'function') renderGoalForms(); if (typeof renderTForms === 'function') renderTForms(); }
 
 function newId() { return 'x' + Math.random().toString(36).slice(2, 7); }
 const TPL = {
@@ -278,7 +278,7 @@ document.addEventListener('input', (e) => {
   if (/\.model\.(agg|per|pick|mode|unit|cur)$/.test(t.dataset.path) && t.tagName === 'SELECT') v = String(t.value);
   if (t.tagName === 'SELECT' && (v === 'true' || v === 'false')) v = v === 'true';
   else if (t.tagName === 'SELECT' && v !== '' && !isNaN(+v)) v = +v;
-  if (!/^(accounts\.\d+\.|charges\.\d+\.|profile\.|tax\.|income\.|bubble\.|lj\.|split\.|auto\.|rates\.|horizon|selYear|netLine|cashSeuil|adv\.|unf\.|x\.|goals\.|showFav|rateCap|lineScen)/.test(t.dataset.path)) return;
+  if (!/^(accounts\.\d+\.|charges\.\d+\.|profile\.|tax\.|income\.|bubble\.|lj\.|split\.|auto\.|rates\.|horizon|selYear|netLine|cashSeuil|adv\.|unf\.|t\.|x\.|goals\.|showFav|rateCap|lineScen)/.test(t.dataset.path)) return;
   setPath(S, t.dataset.path, v);
   const cm = t.dataset.path.match(/^accounts\.(\d+)\.detail\.(\d+)\.name$/);
   if (cm && /^air liquide$/i.test(v)) { const d0 = S.accounts[+cm[1]].detail[+cm[2]]; if (!d0.fn) { d0.fn = 10; d0.fl = '2026-06-10'; d0.fe = 2; renderAccounts(); } }

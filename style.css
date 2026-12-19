@@ -184,3 +184,9 @@ table.mini{font-size:11.5px}table.mini th,table.mini td{padding:4px 8px}
 .goal,.prio{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface2);display:flex;flex-direction:column;gap:4px;margin-top:8px}
 .bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--accent,#0F8F78);border-radius:99px}
 .tag.w{background:color-mix(in srgb,var(--warn) 18%,var(--surface));color:var(--ink)}
+.wrap[hidden]{display:none}
+#hoverTip{position:fixed;z-index:100;max-width:300px;padding:9px 12px;border-radius:10px;background:var(--ink);color:var(--bg);font-size:12px;font-weight:500;line-height:1.45;box-shadow:0 8px 24px rgba(0,0,0,.25);pointer-events:none}
+#hoverTip[hidden]{display:none}
+.help{margin-top:14px}.help h3{font-size:16px;margin:0 0 4px}.help p{margin:4px 0;font-size:14px;line-height:1.55}
+.help[hidden]{display:none}
+@media print{header.top,.side,#helpView,#tools .fin button,.seg{display:none!important}.card{break-inside:avoid;box-shadow:none}details>summary{pointer-events:none}}
