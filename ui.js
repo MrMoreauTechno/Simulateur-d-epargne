@@ -74,7 +74,8 @@ function modelEditor(i, j, d) {
       ${sel('Période', P + 'per', m.per, [['mix', 'Mélange 5, 10 et 20 ans'], ['5', '5 ans'], ['10', '10 ans'], ['20', '20 ans']])}`;
   }
   if (fund) {
-    h += `<div class="sub">Données financières annuelles (en M€, comme sur Trade Republic ou Fortuneo)</div>` + m.fin.map((r, k) => `<div class="fin"><div class="row4">${ni(`${P}fin.${k}.y`, 'Année', r.y, 1)}${ni(`${P}fin.${k}.ca`, 'Revenus', r.ca)}${ni(`${P}fin.${k}.ebitda`, 'EBITDA', r.ebitda)}${ni(`${P}fin.${k}.rn`, 'Résultat net', r.rn)}</div>
+    const un = ['M', 'Md'].includes(m.unit) ? m.unit : 'M', cu = ['€', '$', '£', 'CHF', 'autre'].includes(m.cur) ? m.cur : '€', ul = (un === 'Md' ? 'Md' : 'M') + (cu === 'autre' ? '' : cu);
+    h += `<div class="sub">Données financières annuelles (comme sur Trade Republic ou Fortuneo)</div><div class="row">${sel('Unité des montants', P + 'unit', un, [['M', 'Millions'], ['Md', 'Milliards']])}${sel('Devise', P + 'cur', cu, [['€', 'Euro (€)'], ['$', 'Dollar ($)'], ['£', 'Livre (£)'], ['CHF', 'Franc suisse'], ['autre', 'Autre']])}</div><p class="muted small" style="margin:0">Gardez la même unité pour toutes les années. Seules les variations en % servent au calcul : la devise ne change pas le résultat.</p>` + m.fin.map((r, k) => `<div class="fin"><div class="row4">${ni(`${P}fin.${k}.y`, 'Année', r.y, 1)}${ni(`${P}fin.${k}.ca`, 'Revenus (' + ul + ')', r.ca)}${ni(`${P}fin.${k}.ebitda`, 'EBITDA (' + ul + ')', r.ebitda)}${ni(`${P}fin.${k}.rn`, 'Rés. net (' + ul + ')', r.rn)}</div>
       <button class="x" data-act="delFin" data-i="${i}" data-j="${j}" data-k="${k}" aria-label="Supprimer l’année">✕</button></div>`).join('') +
       `<button class="btn ghost" data-act="addFin" data-i="${i}" data-j="${j}">+ Année</button><p class="muted small" style="margin:0">Les variations en % et les marges sont calculées. Une perte se saisit en négatif. Ajoutez au moins 3 années pour le diagnostic.</p>`;
     if (m.fin.length < 3) h += `<p class="muted small" style="margin:0">Sans tableau, saisissez le résultat net des 3 derniers exercices :</p><div class="row3">${ni(P + 'fund.r2', 'N-2', m.fund.r2)}${ni(P + 'fund.r1', 'N-1', m.fund.r1)}${ni(P + 'fund.r0', 'Dernier', m.fund.r0)}</div>`;
@@ -267,7 +268,7 @@ document.addEventListener('input', (e) => {
   if (/\.detail\.\d+\.(rate|qty|pru)$/.test(t.dataset.path) && t.value === '') v = /rate$/.test(t.dataset.path) ? null : 0;
   if (/\.model\.sources\.\d+\.y(5|10|20)$/.test(t.dataset.path) && t.value === '') v = null;
   if (/\.model\.fin\.\d+\.(y|ca|ebitda|rn)$/.test(t.dataset.path) && t.value === '') v = null;
-  if (/\.model\.(agg|per|pick|mode)$/.test(t.dataset.path) && t.tagName === 'SELECT') v = String(t.value);
+  if (/\.model\.(agg|per|pick|mode|unit|cur)$/.test(t.dataset.path) && t.tagName === 'SELECT') v = String(t.value);
   if (t.tagName === 'SELECT' && (v === 'true' || v === 'false')) v = v === 'true';
   else if (t.tagName === 'SELECT' && v !== '' && !isNaN(+v)) v = +v;
   if (!/^(accounts\.\d+\.|charges\.\d+\.|profile\.|tax\.|income\.|bubble\.|lj\.|split\.|auto\.|rates\.|horizon|selYear|netLine|cashSeuil|adv\.|lineScen)/.test(t.dataset.path)) return;
