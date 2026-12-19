@@ -36,6 +36,7 @@ function validate(s) {
     (a.detail || []).forEach(x => { x.fn = Math.min(1000, Math.max(0, Math.round(+x.fn) || 0)); x.fe = Math.min(10, Math.max(1, Math.round(+x.fe) || 2)); x.fl = /^\d{4}-\d{2}-\d{2}$/.test(x.fl || '') ? x.fl : ''; x.fy = x.fy === true; });
   });
   s.unf = Object.assign({ on: false, amount: 1000 }, s.unf); s.unf.on = s.unf.on === true; s.unf.amount = Math.min(50000, Math.max(0, +s.unf.amount || 0));
+  s.skin = ['classique', 'futur', 'impots', 'brun', 'apple'].includes(s.skin) ? s.skin : 'classique';
   s.showFav = s.showFav === true; s.rateCap = Math.min(40, Math.max(3, +s.rateCap || 15));
   s.lineScen = pick(s.lineScen, ['prudent', 'central', 'favorable'], 'central'); if (!s.showFav && s.lineScen === 'favorable') s.lineScen = 'central';
   if (!s.hist || typeof s.hist !== 'object' || Array.isArray(s.hist)) s.hist = {};
@@ -278,7 +279,7 @@ document.addEventListener('input', (e) => {
   if (/\.model\.(agg|per|pick|mode|unit|cur)$/.test(t.dataset.path) && t.tagName === 'SELECT') v = String(t.value);
   if (t.tagName === 'SELECT' && (v === 'true' || v === 'false')) v = v === 'true';
   else if (t.tagName === 'SELECT' && v !== '' && !isNaN(+v)) v = +v;
-  if (!/^(accounts\.\d+\.|charges\.\d+\.|profile\.|tax\.|income\.|bubble\.|lj\.|split\.|auto\.|rates\.|horizon|selYear|netLine|cashSeuil|adv\.|unf\.|t\.|x\.|goals\.|showFav|rateCap|lineScen)/.test(t.dataset.path)) return;
+  if (!/^(accounts\.\d+\.|charges\.\d+\.|profile\.|tax\.|income\.|bubble\.|lj\.|split\.|auto\.|rates\.|horizon|selYear|netLine|cashSeuil|adv\.|unf\.|skin|t\.|x\.|goals\.|showFav|rateCap|lineScen)/.test(t.dataset.path)) return;
   setPath(S, t.dataset.path, v);
   const cm = t.dataset.path.match(/^accounts\.(\d+)\.detail\.(\d+)\.name$/);
   if (cm && /^air liquide$/i.test(v)) { const d0 = S.accounts[+cm[1]].detail[+cm[2]]; if (!d0.fn) { d0.fn = 10; d0.fl = '2026-06-10'; d0.fe = 2; renderAccounts(); } }

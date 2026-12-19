@@ -190,3 +190,68 @@ table.mini{font-size:11.5px}table.mini th,table.mini td{padding:4px 8px}
 .help{margin-top:14px}.help h3{font-size:16px;margin:0 0 4px}.help p{margin:4px 0;font-size:14px;line-height:1.55}
 .help[hidden]{display:none}
 @media print{header.top,.side,#helpView,#tools .fin button,.seg{display:none!important}.card{break-inside:avoid;box-shadow:none}details>summary{pointer-events:none}}
+
+/* ===== Thèmes visuels (data-skin). Le thème « classique » est celui par défaut. ===== */
+#navBubble{display:none}
+/* 1. Futuriste */
+:root[data-skin="futur"]{--bg:#05070F;--surface:#0A1024;--surface2:#0E1730;--ink:#E4F3FF;--muted:#7F98B8;--line:#1B2C52;--accent:#00E5FF;--accent-ink:#021018;--accent-soft:#06303A;--warn:#FFC857;--bad:#FF4D7D;--good:#2BFFB0;
+  --shadow:0 0 0 1px rgba(0,229,255,.12),0 0 24px rgba(0,229,255,.08);--f-body:ui-monospace,'SF Mono','Cascadia Code',Consolas,monospace;--f-display:ui-monospace,'SF Mono','Cascadia Code',Consolas,monospace;color-scheme:dark}
+:root[data-skin="futur"] body{background:radial-gradient(900px 500px at 85% -10%,rgba(255,43,214,.16),transparent 60%),radial-gradient(800px 500px at -10% 10%,rgba(0,229,255,.14),transparent 60%),linear-gradient(rgba(0,229,255,.04) 1px,transparent 1px) 0 0/100% 32px,linear-gradient(90deg,rgba(0,229,255,.04) 1px,transparent 1px) 0 0/32px 100%,#05070F;font-size:13.5px;letter-spacing:.01em}
+:root[data-skin="futur"] .top{background:rgba(5,7,15,.78);border-bottom:1px solid rgba(0,229,255,.35);box-shadow:0 0 24px rgba(0,229,255,.12)}
+:root[data-skin="futur"] .card,:root[data-skin="futur"] .kpi{border:1px solid rgba(0,229,255,.22);border-radius:6px;box-shadow:0 0 0 1px rgba(255,43,214,.05),0 0 22px rgba(0,229,255,.07);background:linear-gradient(180deg,rgba(14,23,48,.92),rgba(10,16,36,.92))}
+:root[data-skin="futur"] .kpi strong,:root[data-skin="futur"] h1,:root[data-skin="futur"] h2{text-shadow:0 0 14px rgba(0,229,255,.45);text-transform:uppercase;letter-spacing:.04em}
+:root[data-skin="futur"] .kpi strong{font-size:22px}
+:root[data-skin="futur"] .btn,:root[data-skin="futur"] .seg,:root[data-skin="futur"] .in{border-radius:4px}
+:root[data-skin="futur"] .btn:hover,:root[data-skin="futur"] .seg button[aria-pressed="true"]{box-shadow:0 0 14px rgba(0,229,255,.55)}
+:root[data-skin="futur"] .logo{background:linear-gradient(140deg,#00E5FF,#FF2BD6);border-radius:4px;box-shadow:0 0 18px rgba(0,229,255,.6)}
+:root[data-skin="futur"] summary .ico{border-radius:4px;box-shadow:0 0 10px rgba(0,229,255,.4)}
+:root[data-skin="futur"] input[type=range]{accent-color:#00E5FF}
+/* 2. Impôts (site administratif d'autrefois) */
+:root[data-skin="impots"]{--bg:#E9EDF3;--surface:#FFFFFF;--surface2:#F2F4F8;--ink:#1A1A1A;--muted:#555B66;--line:#B7C0CE;--accent:#1F4F96;--accent-ink:#fff;--accent-soft:#DCE6F5;--warn:#9A5B00;--bad:#B00020;--good:#1B6B2F;
+  --shadow:none;--f-body:Arial,Helvetica,'Liberation Sans',sans-serif;--f-display:Verdana,Geneva,Arial,sans-serif;color-scheme:light}
+:root[data-skin="impots"] body{font-size:13px;background:#E9EDF3}
+:root[data-skin="impots"] .top{background:#1F4F96;color:#fff;border-bottom:4px solid #C8102E;backdrop-filter:none}
+:root[data-skin="impots"] .top *{color:#fff}
+:root[data-skin="impots"] .top .seg{background:#16407F;border-color:#8FA9D3}
+:root[data-skin="impots"] .top .seg button[aria-pressed="true"]{background:#fff;color:#1F4F96}
+:root[data-skin="impots"] .top .in,:root[data-skin="impots"] .top select{color:#1A1A1A}
+:root[data-skin="impots"] .logo{background:#fff;color:#1F4F96;border-radius:0}
+:root[data-skin="impots"] .card,:root[data-skin="impots"] .kpi{border-radius:0;border:1px solid #B7C0CE;box-shadow:none;background:#fff}
+:root[data-skin="impots"] summary{background:linear-gradient(#F7F9FC,#E3E9F2);border-bottom:1px solid #B7C0CE;font-family:Verdana,Arial,sans-serif;font-size:13px}
+:root[data-skin="impots"] .btn,:root[data-skin="impots"] .in,:root[data-skin="impots"] .seg,:root[data-skin="impots"] .seg button,:root[data-skin="impots"] .chips button,:root[data-skin="impots"] .callout{border-radius:0}
+:root[data-skin="impots"] .btn{background:linear-gradient(#fff,#DDE3EC);border:1px solid #7F8FA9;color:#1A1A1A}
+:root[data-skin="impots"] .kpi strong,:root[data-skin="impots"] h1,:root[data-skin="impots"] h2,:root[data-skin="impots"] h3{font-family:Verdana,Arial,sans-serif}
+:root[data-skin="impots"] .kpi strong{font-size:20px}
+:root[data-skin="impots"] a{color:#0B3D91;text-decoration:underline}
+/* 3. Brun */
+:root[data-skin="brun"]{--bg:#E9DECB;--surface:#FBF5EA;--surface2:#F3EADA;--ink:#3A281B;--muted:#7A6350;--line:#D8C7AA;--accent:#8A5A2B;--accent-ink:#FFF8EC;--accent-soft:#EBD9BC;--warn:#A5660F;--bad:#A23B2A;--good:#4E7A2D;
+  --shadow:0 1px 2px rgba(58,40,27,.08),0 10px 26px rgba(58,40,27,.10);--f-body:'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif;--f-display:'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif;color-scheme:light}
+:root[data-skin="brun"] body{font-size:14.5px;background:radial-gradient(1000px 500px at 100% 0,rgba(138,90,43,.10),transparent 60%),#E9DECB}
+:root[data-skin="brun"] .logo{background:linear-gradient(140deg,#8A5A2B,#C08A4A)}
+:root[data-skin="brun"] .card,:root[data-skin="brun"] .kpi{border-radius:14px;border-color:#D8C7AA}
+:root[data-skin="brun"] .kpi strong,:root[data-skin="brun"] h1,:root[data-skin="brun"] h2{font-style:italic}
+/* 4. Apple */
+:root[data-skin="apple"]{--bg:#F2F2F7;--surface:#FFFFFF;--surface2:#F5F5F9;--ink:#1D1D1F;--muted:#6E6E73;--line:#E5E5EA;--accent:#0A84FF;--accent-ink:#fff;--accent-soft:#E4F0FF;--warn:#C77700;--bad:#D70015;--good:#248A3D;
+  --shadow:0 1px 1px rgba(0,0,0,.03),0 12px 32px rgba(0,0,0,.07);--f-body:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',system-ui,sans-serif;--f-display:-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',system-ui,sans-serif;color-scheme:light}
+:root[data-skin="apple"] body{background:linear-gradient(180deg,#F7F7FB,#EDEDF4);padding-bottom:96px;letter-spacing:-.005em}
+:root[data-skin="apple"] .top{position:sticky;top:10px;margin:10px 12px 0;border-radius:22px;border:1px solid rgba(255,255,255,.6);background:rgba(255,255,255,.66);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);box-shadow:0 8px 30px rgba(0,0,0,.08)}
+:root[data-skin="apple"] .card,:root[data-skin="apple"] .kpi{border:0;border-radius:22px;box-shadow:var(--shadow);background:rgba(255,255,255,.86)}
+:root[data-skin="apple"] summary{padding:16px 18px;font-weight:600;transition:background .2s}
+:root[data-skin="apple"] .kpi strong{font-weight:700;letter-spacing:-.03em}
+:root[data-skin="apple"] .btn,:root[data-skin="apple"] .seg,:root[data-skin="apple"] .seg button,:root[data-skin="apple"] .chips button{border-radius:999px}
+:root[data-skin="apple"] .in{border-radius:12px;background:#F2F2F7;border-color:transparent}
+:root[data-skin="apple"] .in:focus{background:#fff;box-shadow:0 0 0 4px rgba(10,132,255,.22)}
+:root[data-skin="apple"] .btn,:root[data-skin="apple"] .seg button,:root[data-skin="apple"] .kpi,:root[data-skin="apple"] .card{transition:transform .35s cubic-bezier(.34,1.56,.64,1),box-shadow .3s,background .25s}
+:root[data-skin="apple"] .btn:active{transform:scale(.96)}
+:root[data-skin="apple"] .kpi:hover{transform:translateY(-3px)}
+:root[data-skin="apple"] details[open]>.card-b{animation:apIn .42s cubic-bezier(.2,.8,.2,1)}
+@keyframes apIn{from{opacity:0;transform:translateY(-8px) scale(.99)}to{opacity:1;transform:none}}
+:root[data-skin="apple"] #navBubble{display:flex;position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;align-items:center;gap:4px;padding:6px;border-radius:999px;background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(26px) saturate(190%);backdrop-filter:blur(26px) saturate(190%);border:1px solid rgba(255,255,255,.7);box-shadow:0 12px 44px rgba(0,0,0,.2)}
+#navBubble .nb-items{display:flex;gap:2px;max-width:0;overflow:hidden;opacity:0;transition:max-width .5s cubic-bezier(.32,.72,0,1),opacity .3s}
+#navBubble.open .nb-items{max-width:620px;opacity:1}
+#navBubble button{border:0;background:none;padding:10px 15px;border-radius:999px;font-weight:600;font-size:13px;cursor:pointer;white-space:nowrap;color:var(--ink);transition:background .2s,transform .3s cubic-bezier(.34,1.56,.64,1)}
+#navBubble .nb-items button:hover{background:rgba(0,0,0,.07);transform:scale(1.05)}
+#navBubble .nb-toggle{width:46px;height:46px;padding:0;border-radius:50%;background:var(--accent);color:#fff;font-size:20px;transition:transform .5s cubic-bezier(.34,1.56,.64,1)}
+#navBubble.open .nb-toggle{transform:rotate(135deg)}
+@media print{#navBubble{display:none!important}}
+.skin-sel{max-width:150px}
