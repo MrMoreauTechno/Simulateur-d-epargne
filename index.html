@@ -32,7 +32,8 @@
     <div class="card-b"><div id="budgetIn" style="display:flex;flex-direction:column;gap:10px"></div>
       <div class="sub">Bilan mensuel</div><div id="budgetSum" style="display:flex;flex-direction:column;gap:6px"></div>
       <div id="autoBox" style="display:flex;flex-direction:column;gap:8px"></div>
-      <button class="btn primary" data-act="autoAlloc">Répartir automatiquement le surplus</button></div></details>
+      <button class="btn primary" data-act="autoAlloc">Répartir automatiquement le surplus</button>
+      <button class="btn" data-act="openAdvice">Proposition de gestion</button></div></details>
   <details class="card"><summary><span class="ico">3</span>Taux et historique</summary><div class="card-b"><div id="rates" style="display:flex;flex-direction:column;gap:10px"></div></div></details>
   <details class="card"><summary><span class="ico">4</span>Scénario bulle IA</summary><div class="card-b"><div id="bubbleIn" style="display:flex;flex-direction:column;gap:10px"></div></div></details>
   <details class="card"><summary><span class="ico">5</span>Fiscalité française</summary><div class="card-b"><div id="taxIn" style="display:flex;flex-direction:column;gap:10px"></div></div></details>
@@ -60,6 +61,11 @@
       <div><div class="sub" style="text-align:center">Par ligne (détail éditable)</div><div class="chart-box sm" style="padding:0"><canvas id="cLines" role="img" aria-label="Répartition par ligne"></canvas></div></div>
     </div></section>
 
+  <details class="card" id="peaView" hidden><summary><span class="ico">PEA</span>Visuel PEA : valeur, avantage fiscal et lignes</summary>
+    <div class="card-b"><div id="peaStatus" class="callout ok"></div><div id="peaKpi" class="kpis"></div>
+      <div class="grid2"><div><div class="sub" style="text-align:center">Évolution du PEA</div><div class="chart-box sm" style="padding:0"><canvas id="cPea" role="img" aria-label="Évolution du PEA"></canvas></div></div>
+      <div><div class="sub" style="text-align:center">Répartition par ligne</div><div class="chart-box sm" style="padding:0"><canvas id="cPeaDonut" role="img" aria-label="Lignes du PEA"></canvas></div></div></div></div></details>
+
   <section class="card"><div class="card-h"><h2>Tableau année par année</h2><button class="btn" data-act="csv">Copier en CSV</button></div>
     <div class="tbl-w"><table id="tbl"></table></div></section>
 
@@ -67,6 +73,18 @@
     <div class="card-b"><div class="row"><label class="fld"><span>Compte</span><select id="wdAcc" class="in"></select></label>
       <label class="fld"><span>Montant retiré</span><div class="in-suf"><input id="wdAmt" class="in" type="number" min="0" step="100" value="5000"><i>€</i></div></label></div>
       <div id="wdOut"></div></div></section>
+  <details class="card" id="advice"><summary><span class="ico">★</span>Proposition de gestion<span class="tag">indépendante</span></summary>
+    <div class="card-b"><p class="muted small" style="margin:0">Cette section ne modifie ni vos comptes ni les graphiques ci-dessus. Elle propose comment répartir un montant mensuel selon votre appétit pour le risque. Indicatif, ce n'est pas un conseil en investissement.</p>
+      <div class="row"><label class="fld"><span>Montant à investir par mois</span><div class="in-suf"><input id="advAmt" class="in" type="number" min="0" step="10" data-path="adv.amount" inputmode="decimal"><i>€</i></div></label>
+        <div class="fld"><span>Estimation depuis votre budget</span><span id="advInc" class="small"></span><button class="btn" data-act="advAuto">Utiliser mon surplus estimé</button></div></div>
+      <div id="advBuf" class="callout ok"></div>
+      <div class="sub">Choisissez un profil</div><div id="advChips" class="chips"></div>
+      <div class="tbl-w"><table id="advTbl"></table></div>
+      <div class="grid2"><div id="advText" class="advtext"></div>
+        <div><div class="sub" style="text-align:center">Répartition mensuelle</div><div class="chart-box sm" style="padding:0"><canvas id="cAdvDonut" role="img" aria-label="Répartition proposée"></canvas></div></div></div>
+      <div class="sub">Projection du montant investi (hors comptes existants, avant impôts)</div><div class="chart-box sm" style="padding:0"><canvas id="cAdvLine" role="img" aria-label="Projection"></canvas></div>
+      <p class="muted small" style="margin:0">Fourchette indicative fondée sur les taux de référence du simulateur et une volatilité moyenne par classe d'actifs. Les performances passées ne préjugent pas des résultats futurs.</p></div></details>
+
 </main>
 </div>
 <footer>Outil de simulation à titre informatif, ce n'est pas un conseil en investissement. Taux historiques indicatifs et arrondis. Les performances passées ne préjugent pas des résultats futurs. Les soldes et réglages sont conservés dans ce navigateur.</footer>
@@ -75,6 +93,7 @@
 <script src="engine.js"></script>
 <script src="ui.js"></script>
 <script src="charts.js"></script>
+<script src="extra.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

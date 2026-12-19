@@ -34,6 +34,8 @@ function validate(s) {
     if (a.kind === 'av') { a.ucShare = Math.min(100, Math.max(0, a.ucShare || 0)); }
     if (a.detail && !Array.isArray(a.detail)) a.detail = [];
   });
+  s.adv = Object.assign({ profile: 'equilibre', manual: false, amount: 0 }, s.adv); s.adv.profile = pick(s.adv.profile, ADV.map(p => p.k), 'equilibre');
+  s.accounts.forEach((a, i) => { if (a.sumLines && Array.isArray(a.detail)) a.balance = Math.round(a.detail.reduce((t, d) => t + (+d.amount || 0), 0) * 100) / 100; });
   s.charges = (Array.isArray(s.charges) ? s.charges : d.charges).map(c => Object.assign(c, { freq: pick(c.freq, ['mois', 'an'], 'mois') }));
 }
 function save() {
@@ -46,27 +48,36 @@ function load(data) {
 }
 
 const fld = (label, path, val, o = {}) => `<label class="fld"><span>${label}</span><div class="${o.suf ? 'in-suf' : ''}">
-  <input class="in" type="${o.type || 'number'}" ${o.type ? '' : `step="${o.step || 1}" min="${o.min ?? 0}"`} data-path="${path}" value="${esc(val)}" ${o.type ? '' : 'inputmode="decimal"'}>${o.suf ? `<i>${o.suf}</i>` : ''}</div></label>`;
+  <input class="in" type="${o.type || 'number'}" ${o.type ? '' : `step="${o.step || 1}" min="${o.min ?? 0}"`} data-path="${path}" value="${esc(val)}" ${o.ro ? 'readonly' : ''} ${o.type ? '' : 'inputmode="decimal"'}>${o.suf ? `<i>${o.suf}</i>` : ''}</div></label>`;
 const sel = (label, path, val, opts) => `<label class="fld"><span>${label}</span><select class="in" data-path="${path}">${opts.map(([v, l]) => `<option value="${v}" ${v == val ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
 const sw = (label, path, on) => `<label class="chk"><span class="sw"><input type="checkbox" data-path="${path}" ${on ? 'checked' : ''}><b></b></span>${label}</label>`;
 const info = (t) => `<span class="info" tabindex="0" role="note" aria-label="${esc(t)}">i<span class="tip">${esc(t)}</span></span>`;
 
 function detailEditor(i, a) {
+  const amt = a.kind !== 'av', key = amt ? 'amount' : 'w';
   const rows = (a.detail || []).map((d, j) => `<div class="det">
     <input class="in" data-path="accounts.${i}.detail.${j}.name" value="${esc(d.name)}" aria-label="Ligne">
-    <div class="in-suf"><input class="in" type="number" min="0" step="1" data-path="accounts.${i}.detail.${j}.w" value="${d.w}" aria-label="Poids"><i>%</i></div>
+    <div class="in-suf"><input class="in" type="number" min="0" step="${amt ? 10 : 1}" data-path="accounts.${i}.detail.${j}.${key}" value="${d[key] ?? 0}" aria-label="${amt ? 'Montant' : 'Poids'}"><i>${amt ? '€' : '%'}</i></div>
     <button class="x" data-act="delDet" data-i="${i}" data-j="${j}" aria-label="Supprimer la ligne">✕</button></div>`).join('');
-  return `<div class="sub">Détail éditable (poids)</div>${rows}<button class="btn ghost" data-act="addDet" data-i="${i}">+ Ligne</button>`;
+  const sum = (a.detail || []).reduce((t, d) => t + (+d.amount || 0), 0);
+  return `<div class="sub">Détail éditable ${amt ? '(montant par ligne)' : '(poids)'}</div>${rows}<button class="btn ghost" data-act="addDet" data-i="${i}">+ Ligne</button>` +
+    (amt ? sw('Solde du compte = somme des lignes', `accounts.${i}.sumLines`, a.sumLines) + `<div class="muted small">Total des lignes : <b id="sum-${i}">${eur(sum, 2)}</b></div>` : '');
+}
+function syncSum(i) {
+  const a = S.accounts[i], sum = Math.round((a.detail || []).reduce((t, d) => t + (+d.amount || 0), 0) * 100) / 100;
+  const el = $('#sum-' + i); if (el) el.textContent = eur(sum, 2);
+  if (a.sumLines) { a.balance = sum; const b = $(`[data-path="accounts.${i}.balance"]`); if (b) { b.value = sum; b.readOnly = true; } }
+  else { const b = $(`[data-path="accounts.${i}.balance"]`); if (b) b.readOnly = false; }
 }
 
 function accountBody(a, i) {
   const p = `accounts.${i}.`;
-  let h = `<div class="row">${fld('Solde actuel', p + 'balance', a.balance, { step: 0.01, suf: '€', min: -1e9 })}${fld('Versement mensuel', p + 'monthly', a.monthly, { step: 5, suf: '€/mois' })}</div>`;
+  let h = `<div class="row">${fld('Solde actuel', p + 'balance', a.balance, { step: 0.01, suf: '€', min: -1e9, ro: a.sumLines })}${fld('Versement mensuel', p + 'monthly', a.monthly, { step: 5, suf: '€/mois' })}</div>`;
   if (a.kind === 'cash') h += fld('Seuil de sécurité', 'cashSeuil', S.cashSeuil, { suf: '€' }) + `<p class="muted small" style="margin:0">Le surplus remplit d'abord la trésorerie jusqu'à ce seuil.</p>`;
   if (a.cap !== undefined) h += fld('Plafond de dépôt', p + 'cap', a.cap, { suf: '€', step: 50 }) + `<p class="muted small" style="margin:0">Au-delà du plafond, les versements sont redirigés. Les intérêts capitalisés peuvent le dépasser. Mettre 0 pour ne pas plafonner.</p>`;
   if (a.kind === 'livretJ') h += sw('Clôture programmée (25 ans)', 'lj.close', S.lj.close) +
     `<div class="row">${fld('Date de clôture', 'lj.date', S.lj.date, { type: 'date' })}${sel('Transfert vers', 'lj.target', S.lj.target, [['livretA', 'Livret A'], ['pea', 'PEA']])}</div>`;
-  if (a.kind === 'pea') h += fld('Date d’ouverture du PEA (à renseigner)', 'tax.peaOpen', S.tax.peaOpen, { type: 'date' }) + detailEditor(i, a);
+  if (a.kind === 'pea') h += fld('Date d’ouverture du PEA (à renseigner)', 'tax.peaOpen', S.tax.peaOpen, { type: 'date' }) + `<div id="peaInfo" class="callout ok">${peaFiscal().html}</div><button class="btn primary" data-act="openPea">Ouvrir le visuel PEA</button>` + detailEditor(i, a);
   if (a.kind === 'cto') h += detailEditor(i, a);
   if (a.kind === 'av') h += fld('Date d’ouverture (ancienneté fiscale)', p + 'openDate', a.openDate, { type: 'date' }) +
     `<label class="fld"><span>Répartition : <b id="ucLbl">${100 - a.ucShare} % fonds en euros / ${a.ucShare} % unités de compte</b></span><input type="range" min="0" max="100" step="5" data-path="${p}ucShare" value="${a.ucShare}"></label>` +
@@ -173,8 +184,11 @@ document.addEventListener('input', (e) => {
   else v = String(t.value).slice(0, 80);
   if (t.tagName === 'SELECT' && (v === 'true' || v === 'false')) v = v === 'true';
   else if (t.tagName === 'SELECT' && v !== '' && !isNaN(+v)) v = +v;
-  if (!/^(accounts\.\d+\.|charges\.\d+\.|profile\.|tax\.|income\.|bubble\.|lj\.|split\.|auto\.|rates\.|horizon|selYear|netLine|cashSeuil)/.test(t.dataset.path)) return;
+  if (!/^(accounts\.\d+\.|charges\.\d+\.|profile\.|tax\.|income\.|bubble\.|lj\.|split\.|auto\.|rates\.|horizon|selYear|netLine|cashSeuil|adv\.)/.test(t.dataset.path)) return;
   setPath(S, t.dataset.path, v);
+  if (t.dataset.path === 'adv.amount') S.adv.manual = true;
+  const dm = t.dataset.path.match(/^accounts\.(\d+)\.(detail\.\d+\.amount|sumLines)$/); if (dm) syncSum(+dm[1]);
+  if (t.dataset.path === 'tax.peaOpen') { const pi = $('#peaInfo'); if (pi) pi.innerHTML = peaFiscal().html; }
   const m = t.dataset.path.match(/^rates\.(\w+)\.custom$/);
   if (m) S.rates[m[1]].period = 'custom';
   if (t.dataset.path === 'horizon') { S.selYear = Math.min(S.selYear, S.horizon); S.bubble.year = Math.min(S.bubble.year, S.horizon); renderBubble(); }
@@ -194,8 +208,11 @@ document.addEventListener('click', (e) => {
   if (act === 'period') { S.rates[b.dataset.cls].period = b.dataset.p; if (b.dataset.p === 'custom') S.rates[b.dataset.cls].custom = S.rates[b.dataset.cls].custom; syncRates(); }
   else if (act === 'mode') S.mode = b.dataset.m;
   else if (act === 'view') S.view = b.dataset.v;
-  else if (act === 'addDet') { S.accounts[i].detail.push({ name: 'Nouvelle ligne', w: 0 }); renderAccounts(); }
-  else if (act === 'delDet') { S.accounts[i].detail.splice(j, 1); renderAccounts(); }
+  else if (act === 'addDet') { S.accounts[i].detail.push(S.accounts[i].kind === 'av' ? { name: 'Nouvelle ligne', w: 0 } : { name: 'Nouvelle ligne', amount: 0 }); renderAccounts(); }
+  else if (act === 'delDet') { S.accounts[i].detail.splice(j, 1); renderAccounts(); syncSum(i); }
+  else if (act === 'openPea' || act === 'openAdvice') { const d = $(act === 'openPea' ? '#peaView' : '#advice'); d.open = true; update(); if (d.scrollIntoView) d.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  else if (act === 'advProfile') S.adv.profile = b.dataset.p;
+  else if (act === 'advAuto') S.adv.manual = false;
   else if (act === 'addCharge') { S.charges.push({ id: newId(), name: 'Nouvelle charge', amount: 0, freq: 'mois' }); renderBudget(); }
   else if (act === 'delCharge') { S.charges.splice(i, 1); renderBudget(); }
   else if (act === 'delAcc') { S.accounts.splice(i, 1); renderAccounts(); }

@@ -94,11 +94,13 @@ function drawDonuts(cur) {
     : [[RISKS[a.risk], v, RISK_COL[a.risk]]]));
   let n = 0;
   drawDonut('cLines', group(cur, y, (a, v) => {
-    const lines = (a.detail || []).filter(d => d.w > 0), tot = lines.reduce((s, d) => s + d.w, 0);
+    const lines = (a.detail || []).filter(d => lw(d) > 0), tot = lines.reduce((s, d) => s + lw(d), 0);
     if (!lines.length || !tot) return [[a.name.replace(/ \(.*\)/, ''), v, a.color]];
     const part = a.kind === 'av' ? v * a.ucShare / 100 : v;
-    const r = lines.map(d => [d.name, part * d.w / tot, CAT[n++ % CAT.length]]);
+    const r = lines.map(d => [d.name, part * lw(d) / tot, CAT[n++ % CAT.length]]);
     if (a.kind === 'av') r.unshift(['Fonds en euros (AV)', v - part, '#D6477F']);
     return r;
   }));
 }
+
+const lw = (d) => +(d.amount ?? d.w) || 0;

@@ -92,6 +92,7 @@ function update() {
   std = simulate(S, 'std'); bul = S.mode === 'std' ? null : simulate(S, 'bulle');
   cur = S.mode === 'bulle' ? bul : std;
   renderIrBox(); syncHeader(); renderKpis(); renderBudgetSum(); renderTable(); renderWd();
+  renderPea(); renderAdvice();
   drawLine(std, bul, cur); drawBars(cur); drawDonuts(cur);
   $('#subtitle').textContent = `Horizon ${S.horizon} an${S.horizon > 1 ? 's' : ''} · ${S.mode === 'std' ? 'scénario standard' : S.mode === 'bulle' ? 'éclatement bulle IA' : 'standard et bulle IA'}`;
 }
@@ -99,3 +100,6 @@ function update() {
 document.addEventListener('input', (e) => { if (e.target.id === 'wdAcc' || e.target.id === 'wdAmt') renderWd(); });
 function start(data) { load(data || {}); renderAll(); update(); }
 window.claude && window.claude.hot && window.claude.hot.ready ? window.claude.hot.ready(start) : start((window.claude && window.claude.hot && window.claude.hot.data) || {});
+
+['peaView', 'advice'].forEach(id => $('#' + id).addEventListener('toggle', () => { if (std) update(); }));
+document.addEventListener('keydown', (e) => { const r = e.target.closest && e.target.closest('tr[data-act]'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); r.click(); } });

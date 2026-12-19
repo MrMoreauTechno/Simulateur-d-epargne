@@ -41,6 +41,7 @@ function defaultState() {
       monde: { period: '10', custom: 7 }, tech: { period: '10', custom: 12 }, oblig: { period: '10', custom: 2 } },
     bubble: { year: 3, techDrop: 35, peaDrop: 15, recoveryYears: 4, recoverShare: 50 },
     tax: { on: true, mode: 'auto', tmi: 30, peaOpen: '2025-01-01' },
+    adv: { profile: 'equilibre', manual: false, amount: 0 },
     profile: { status: 'salarie', couple: false, kids: 0, partnerNet: 0, hseExo: true },
     lj: { close: true, date: '2027-12-31', target: 'livretA' },
     accounts: [
@@ -48,9 +49,9 @@ function defaultState() {
       { id: 'livretA', name: 'Livret A', kind: 'livretA', balance: 5000, monthly: 0, cap: 22950, rateClass: 'livret', risk: 'secure', env: 'Livrets', taxKind: 'none', color: '#2F80ED' },
       { id: 'livretJ', name: 'Livret Jeune', kind: 'livretJ', balance: 1000, monthly: 0, rateClass: 'livret', risk: 'secure', env: 'Livrets', taxKind: 'none', color: '#56CCF2' },
       { id: 'pea', name: 'PEA (Trade Republic)', kind: 'pea', balance: 3000, monthly: 150, rateClass: 'monde', risk: 'dynamic', env: 'PEA', taxKind: 'pea', color: '#27AE60',
-        detail: [{ name: 'Schneider Electric', w: 20 }, { name: 'Air Liquide', w: 20 }, { name: 'PEA Global', w: 40 }, { name: 'MSCI Emerging Markets', w: 20 }] },
+        sumLines: true, detail: [{ name: 'Schneider Electric', amount: 600 }, { name: 'Air Liquide', amount: 600 }, { name: 'PEA Global', amount: 1200 }, { name: 'MSCI Emerging Markets', amount: 600 }] },
       { id: 'cto', name: 'CTO (Trade Republic)', kind: 'cto', balance: 500, monthly: 50, rateClass: 'tech', risk: 'tech', env: 'CTO', taxKind: 'pfu', color: '#9B51E0',
-        detail: [{ name: 'NVIDIA', w: 60 }, { name: 'Anthropic', w: 40 }] },
+        sumLines: true, detail: [{ name: 'NVIDIA', amount: 300 }, { name: 'Anthropic', amount: 200 }] },
       { id: 'obl', name: 'Obligataire (Trade Republic)', kind: 'obl', balance: 0, monthly: 0, rateClass: 'oblig', risk: 'balanced', env: 'Obligataire', taxKind: 'pfu', color: '#F2994A' },
       { id: 'av', name: 'Assurance-vie (Horizeo 2)', kind: 'av', balance: 500, monthly: 50, ucShare: 60, openDate: '2026-07-30', risk: 'balanced', env: 'Assurance-vie', taxKind: 'av', color: '#D6477F',
         detail: [{ name: 'Vega Euro Rendement', w: 34 }, { name: 'Ostrum Global Minvol', w: 33 }, { name: 'Allocation Pilotée Équilibre', w: 33 }] }
