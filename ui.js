@@ -35,6 +35,7 @@ function validate(s) {
     if (a.detail && !Array.isArray(a.detail)) a.detail = [];
   });
   s.lineScen = pick(s.lineScen, ['prudent', 'central', 'favorable'], 'central');
+  if (!s.hist || typeof s.hist !== 'object' || Array.isArray(s.hist)) s.hist = {};
   s.adv = Object.assign({ profile: 'equilibre', manual: false, amount: 0 }, s.adv); s.adv.profile = pick(s.adv.profile, ADV.map(p => p.k), 'equilibre');
   s.accounts.forEach((a, i) => { if (a.sumLines && Array.isArray(a.detail)) a.balance = Math.round(a.detail.reduce((t, d) => t + (+d.amount || 0), 0) * 100) / 100; });
   s.charges = (Array.isArray(s.charges) ? s.charges : d.charges).map(c => Object.assign(c, { freq: pick(c.freq, ['mois', 'an'], 'mois') }));
@@ -90,15 +91,18 @@ function modelSummary(d) {
 }
 function refreshModels() { S.accounts.forEach((a, i) => (a.detail || []).forEach((d, j) => { const el = $(`#mres-${i}-${j}`); if (el && d.model) el.innerHTML = modelSummary(d); })); }
 
+const gainOf = (d) => { const c = (+d.qty > 0 && +d.pru > 0) ? d.qty * d.pru : lnum(d.cost); return c === null || c === undefined || !(+d.amount > 0) ? null : Math.round((d.amount - c) * 100) / 100; };
 function detailEditor(i, a) {
   const amt = a.kind !== 'av', key = amt ? 'amount' : 'w', P = `accounts.${i}.detail.`;
   const rows = (a.detail || []).map((d, j) => `<div class="line">
     <div class="det"><input class="in" data-path="${P}${j}.name" value="${esc(d.name)}" aria-label="Ligne" ${amt ? 'list="catalog"' : ''}>
     <div class="in-suf"><input class="in" type="number" min="0" step="${amt ? 10 : 1}" data-path="${P}${j}.${key}" value="${d[key] ?? 0}" aria-label="${amt ? 'Valeur actuelle' : 'Poids'}"><i>${amt ? '€' : '%'}</i></div>
     <button class="x" data-act="delDet" data-i="${i}" data-j="${j}" aria-label="Supprimer la ligne">✕</button></div>
-    ${amt ? `<div class="row3"><label class="fld"><span>Quantité</span><input class="in" type="number" min="0" step="any" data-path="${P}${j}.qty" value="${d.qty ?? ''}" placeholder="0"></label>
+    ${amt ? `<div class="row4"><label class="fld"><span>Quantité</span><input class="in" type="number" min="0" step="any" data-path="${P}${j}.qty" value="${d.qty ?? ''}" placeholder="0"></label>
       <label class="fld"><span>PRU (€)</span><input class="in" type="number" min="0" step="any" data-path="${P}${j}.pru" value="${d.pru ?? ''}" placeholder="0"></label>
-      <label class="fld"><span>Croissance %/an</span><input class="in" type="number" step="0.1" data-path="${P}${j}.rate" value="${d.rate ?? ''}" placeholder="auto"></label></div>
+      <label class="fld"><span>Cours actuel (€)</span><input class="in" type="number" min="0" step="any" data-path="${P}${j}.price" value="${d.price ?? ''}" placeholder="0"></label>
+      <label class="fld"><span>Gain / perte (€)</span><input class="in" type="number" step="any" data-path="${P}${j}.gain" value="${gainOf(d) ?? ''}" placeholder="–"></label></div>
+      <div class="row3"><label class="fld"><span>Croissance %/an</span><input class="in" type="number" step="0.1" data-path="${P}${j}.rate" value="${d.rate ?? ''}" placeholder="auto"></label></div>
       <label class="chk"><input type="checkbox" data-path="${P}${j}.liquid" ${d.liquid ? 'checked' : ''}> Ligne de liquidités (non touchée par la bulle)</label>${d.model ? modelEditor(i, j, d) : ''}` : ''}</div>`).join('');
   const sum = (a.detail || []).reduce((t, d) => t + (+d.amount || 0), 0);
   return `<div class="sub">Lignes ${amt ? '(valeur actuelle, PRU, croissance)' : '(poids)'}</div>${amt ? `<p class="muted small" style="margin:0">Valeur actuelle = quantité × cours du jour. Le PRU sert à calculer vos plus-values (donc l'impôt). Croissance vide = taux du compte.</p>` : ''}${rows}<button class="btn ghost" data-act="addDet" data-i="${i}">+ Ligne</button>` +
@@ -132,6 +136,8 @@ function accountBody(a, i) {
     ${fld('Enveloppe (nom de groupe)', p + 'env', a.env, { type: 'text' })}
     <div class="row"><button class="btn danger" data-act="delAcc" data-i="${i}">Supprimer ce compte</button></div>`;
   }
+  const dflt = defaultState().accounts.some(x => x.id === a.id);
+  h += `<div class="hist" id="hist-${i}"></div><div class="row"><button class="btn" data-act="newBase" data-i="${i}">Nouvelle base du jour</button>${dflt ? `<button class="btn danger" data-act="resetAcc" data-i="${i}">Valeurs de départ</button>` : ''}</div>`;
   return h;
 }
 
@@ -238,6 +244,18 @@ document.addEventListener('input', (e) => {
   if (cm) { const c = CATALOG.find(x => x.n === v), d = S.accounts[+cm[1]].detail[+cm[2]]; if (c && d.model) { if (c.seed && !d.model.sources.length) { d.model.sources = c.seed.map(s => Object.assign({}, s)); d.model.mode = 'hist'; } renderAccounts(); } }
   if (/\.model\.(mode|agg)$/.test(t.dataset.path)) renderAccounts();
   if (/\.model\./.test(t.dataset.path)) refreshModels();
+  const lm = t.dataset.path.match(/^accounts\.(\d+)\.detail\.(\d+)\.(qty|price|pru|gain|amount)$/);
+  if (lm) {
+    const ai = +lm[1], d = S.accounts[ai].detail[+lm[2]], f = lm[3];
+    if (f === 'gain') { const cost = (+d.amount || 0) - (+d.gain || 0); delete d.gain; if (+d.qty > 0) d.pru = Math.round(cost / d.qty * 10000) / 10000; else d.cost = cost; const pe = $(`[data-path="accounts.${ai}.detail.${lm[2]}.pru"]`); if (pe && +d.qty > 0) pe.value = d.pru; }
+    else {
+      if ((f === 'qty' || f === 'price') && +d.qty > 0 && +d.price > 0) { d.amount = Math.round(d.qty * d.price * 100) / 100; const ae = $(`[data-path="accounts.${ai}.detail.${lm[2]}.amount"]`); if (ae) ae.value = d.amount; }
+      const gi = $(`[data-path="accounts.${ai}.detail.${lm[2]}.gain"]`), g = gainOf(d); if (gi && document.activeElement !== gi) gi.value = g ?? '';
+    }
+    syncSum(ai);
+  }
+  const hm = t.dataset.path.match(/^accounts\.(\d+)\.(balance|sumLines|detail\.\d+\.(amount|qty|price|gain))$/);
+  if (hm && !/sumLines$/.test(hm[2])) { recordSnap(+hm[1]); }
   if (t.dataset.path === 'adv.amount') S.adv.manual = true;
   const dm = t.dataset.path.match(/^accounts\.(\d+)\.(detail\.\d+\.amount|sumLines)$/); if (dm) syncSum(+dm[1]);
   if (t.dataset.path === 'tax.peaOpen') { const pi = $('#peaInfo'); if (pi) pi.innerHTML = peaFiscal().html; }
@@ -265,6 +283,11 @@ document.addEventListener('click', (e) => {
   else if (act === 'openPea' || act === 'openAdvice') { const d = $(act === 'openPea' ? '#peaView' : '#advice'); d.open = true; update(); if (d.scrollIntoView) d.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   else if (act === 'addSrc') { S.accounts[i].detail[j].model.sources.push({ n: '', y5: null, y10: null, y20: null }); renderAccounts(); }
   else if (act === 'delSrc') { S.accounts[i].detail[j].model.sources.splice(+b.dataset.k, 1); S.accounts[i].detail[j].model.pick = 0; renderAccounts(); }
+  else if (act === 'newBase') { newBase(i); }
+  else if (act === 'resetAcc') {
+    if (!b.dataset.armed) { b.dataset.armed = 1; b.textContent = 'Confirmer ?'; setTimeout(() => { b.removeAttribute('data-armed'); b.textContent = 'Valeurs de départ'; }, 3000); return; }
+    const o = defaultState().accounts.find(x => x.id === S.accounts[i].id); if (o) { o.monthly = S.accounts[i].monthly; S.accounts[i] = o; newBase(i); renderAccounts(); }
+  }
   else if (act === 'advProfile') S.adv.profile = b.dataset.p;
   else if (act === 'advAuto') S.adv.manual = false;
   else if (act === 'addCharge') { S.charges.push({ id: newId(), name: 'Nouvelle charge', amount: 0, freq: 'mois' }); renderBudget(); }

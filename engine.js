@@ -25,7 +25,7 @@ const RISKS = { secure: 'Sécurisé', balanced: 'Équilibré', dynamic: 'Dynamiq
 
 function defaultState() {
   return {
-    v: 1, lineScen: 'central', horizon: 10, mode: 'compare', view: 'annual', netLine: false, selYear: 10, cashSeuil: 1500,
+    v: 1, hist: {}, lineScen: 'central', horizon: 10, mode: 'compare', view: 'annual', netLine: false, selYear: 10, cashSeuil: 1500,
     income: { base: 1670, primesOn: false, primes: 280 },
     charges: [
       { id: 'c1', name: 'Participation logement', amount: 350, freq: 'mois' },
@@ -203,8 +203,9 @@ function lineSpec(a, S) {
 function pruBasis(a) {
   if ((a.kind !== 'pea' && a.kind !== 'cto') || !Array.isArray(a.detail)) return +a.balance || 0;
   const L = a.detail.filter(d => (+d.amount || 0) > 0);
-  if (!L.some(d => +d.qty > 0 && +d.pru > 0)) return +a.balance || 0;
-  const raw = L.reduce((t, d) => t + (+d.amount || 0), 0), pru = L.reduce((t, d) => t + (+d.qty > 0 && +d.pru > 0 ? d.qty * d.pru : +d.amount || 0), 0);
+  const cst = (d) => (+d.qty > 0 && +d.pru > 0 ? d.qty * d.pru : lnum(d.cost) !== null ? +d.cost : null);
+  if (!L.some(d => cst(d) !== null)) return +a.balance || 0;
+  const raw = L.reduce((t, d) => t + (+d.amount || 0), 0), pru = L.reduce((t, d) => t + (cst(d) !== null ? cst(d) : +d.amount || 0), 0);
   return raw > 0 ? pru * (+a.balance || 0) / raw : +a.balance || 0;
 }
 

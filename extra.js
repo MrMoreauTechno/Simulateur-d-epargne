@@ -107,3 +107,41 @@ function renderAdvice() {
     { label: 'Estimation centrale', data: ys.map(y => fv(c, r, y)), borderColor: css('--ink'), borderWidth: 3, pointRadius: 0, tension: 0.25 },
     { label: 'Scénario favorable', data: ys.map(y => fv(c, hi, y)), borderColor: css('--good'), borderDash: [5, 4], borderWidth: 2, pointRadius: 0, tension: 0.25 }] }, options: baseOpts() });
 }
+
+/* ---------- Suivi de mes valeurs (historique des relevés) ---------- */
+const today = () => new Date().toISOString().slice(0, 10);
+function snapOf(a) { const l = {}; (a.detail || []).forEach(d => { if (+d.amount > 0) l[d.name] = +d.amount; }); return { d: today(), v: Math.round((+a.balance || 0) * 100) / 100, l }; }
+function ensureHist() { S.accounts.forEach(a => { if (!Array.isArray(S.hist[a.id]) || !S.hist[a.id].length) S.hist[a.id] = [Object.assign(snapOf(a), { base: true })]; }); }
+function recordSnap(i) {
+  const a = S.accounts[i]; ensureHist();
+  const arr = S.hist[a.id], s = snapOf(a), last = arr[arr.length - 1];
+  if (last.d === s.d) arr[arr.length - 1] = Object.assign(s, last.base ? { base: true } : {}); else arr.push(s);
+  if (arr.length > 300) arr.splice(1, arr.length - 300);
+}
+function newBase(i) { const a = S.accounts[i]; S.hist[a.id] = [Object.assign(snapOf(a), { base: true })]; }
+function histStats(i) {
+  const a = S.accounts[i]; ensureHist();
+  const arr = S.hist[a.id], base = arr[0], now = +a.balance || 0, prev = [...arr].reverse().find(s => s.d < today());
+  const out = { arr, base, now, prev };
+  if (prev) {
+    const days = (new Date(today()) - new Date(prev.d)) / 864e5, pred = prev.v * Math.pow(1 + accRate(S, a), days / 365.25);
+    Object.assign(out, { days, pred, ecart: now - pred, evo: now - prev.v });
+  }
+  return out;
+}
+const sgn = (v) => (v >= 0 ? '+' : '−') + eur(Math.abs(v));
+function histText(i) {
+  const h = histStats(i), fd = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+  let t = `<div class="small">Base du ${fd(h.base.d)} : <b>${eur(h.base.v, 2)}</b>. Valeur actuelle : <b>${eur(h.now, 2)}</b> (${sgn(h.now - h.base.v)} depuis la base).</div>`;
+  if (h.prev) t += `<div class="small">Depuis le relevé du ${fd(h.prev.d)} : <b class="${h.evo >= 0 ? 'pos' : 'neg'}">${sgn(h.evo)}</b>. La simulation prévoyait ${eur(h.pred)} : écart <b class="${h.ecart >= 0 ? 'pos' : 'neg'}">${sgn(h.ecart)}</b>.</div>`;
+  else t += '<div class="small muted">Revenez modifier vos valeurs un autre jour : la page compare avec ce que la simulation prévoyait.</div>';
+  return t;
+}
+function refreshHist() { S.accounts.forEach((a, i) => { const el = $('#hist-' + i); if (el) el.innerHTML = histText(i); }); }
+function renderHistPea() {
+  const i = S.accounts.findIndex(a => a.kind === 'pea'); if (i < 0) return;
+  $('#peaHist').innerHTML = histText(i);
+  const box = $('#peaView'); if (!box.open) return;
+  const arr = histStats(i).arr, c = S.accounts[i].color;
+  mk('cHist', { type: 'line', data: { labels: arr.map(s => s.d), datasets: [{ label: 'Valeur relevée', data: arr.map(s => s.v), borderColor: c, backgroundColor: c, borderWidth: 3, pointRadius: 5, tension: 0.15 }] }, options: baseOpts() });
+}
