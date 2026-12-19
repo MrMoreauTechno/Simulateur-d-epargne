@@ -25,7 +25,7 @@ const RISKS = { secure: 'Sécurisé', balanced: 'Équilibré', dynamic: 'Dynamiq
 
 function defaultState() {
   return {
-    v: 1, hist: {}, lineScen: 'central', showFav: false, rateCap: 15, horizon: 10, mode: 'compare', view: 'annual', netLine: false, selYear: 10, cashSeuil: 1500,
+    v: 1, hist: {}, unf: { on: false, amount: 2000 }, lineScen: 'central', showFav: false, rateCap: 15, horizon: 10, mode: 'compare', view: 'annual', netLine: false, selYear: 10, cashSeuil: 1500,
     income: { base: 1670, primesOn: false, primes: 280 },
     charges: [
       { id: 'c1', name: 'Participation logement', amount: 350, freq: 'mois' },
@@ -119,8 +119,8 @@ function yearsBetween(d0, d1) { return (d1 - new Date(d0 + 'T00:00:00Z')) / (365
 function budget(S) {
   const income = (+S.income.base || 0) + (S.income.primesOn && !STATUTS[S.profile.status].noPrimes ? +S.income.primes || 0 : 0);
   const charges = S.charges.reduce((t, c) => t + (c.freq === 'an' ? (+c.amount || 0) / 12 : +c.amount || 0), 0);
-  const manual = S.accounts.reduce((t, a) => t + (+a.monthly || 0), 0);
-  return { income, charges, manual, free: income - charges, surplus: income - charges - manual };
+  const manual = S.accounts.reduce((t, a) => t + (+a.monthly || 0), 0), unf = S.unf && S.unf.on ? Math.max(0, +S.unf.amount || 0) / 12 : 0;
+  return { income, fixed: charges, unf, charges: charges + unf, manual, free: income - charges - unf, surplus: income - charges - unf - manual };
 }
 
 function taxAt(S, a, v, b, m) {

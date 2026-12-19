@@ -50,7 +50,7 @@ function renderGoalForms() {
     <button class="x" data-act="delGoal" data-k="${k}" aria-label="Supprimer l’objectif">✕</button></div>`).join('') + '<button class="btn ghost" data-act="addGoal">+ Objectif</button>';
 }
 function goalCalc(g) {
-  const N = S.horizon * 12, idx = mIdx(g.date), B = budget(S), target = g.kind === 'buffer' ? g.months * B.charges : g.target;
+  const N = S.horizon * 12, idx = mIdx(g.date), B = budget(S), target = g.kind === 'buffer' ? g.months * B.fixed : g.target;
   if (idx === null || idx < 1) return { target, bad: true };
   const m = Math.min(idx, N), have = scopeVal(g.scope, 0), proj = scopeVal(g.scope, m), gap = target - proj;
   let reach = null; for (let k = 0; k <= N; k++) if (scopeVal(g.scope, k) >= target) { reach = k; break; }
@@ -79,7 +79,7 @@ function renderGoals() {
 function priorities() {
   const B = budget(S), N = S.horizon * 12, g0 = std.gross[0] || 1, ac = (k) => S.accounts.findIndex(a => a.kind === k);
   const val = (k) => { const i = ac(k); return i < 0 ? 0 : std.accs[i].vals[0]; };
-  const secure = val('cash') + val('livretA') + val('livretJ'), need = 3 * B.charges;
+  const secure = val('cash') + val('livretA') + val('livretJ'), need = 3 * B.fixed;
   const techShare = (S.accounts.reduce((t, a, i) => t + (a.risk === 'tech' ? std.accs[i].vals[0] : 0), 0)) / g0 * 100;
   const riskShare = (S.accounts.reduce((t, a, i) => t + (a.risk === 'dynamic' || a.risk === 'tech' ? std.accs[i].vals[0] : 0), 0)) / g0 * 100;
   const la = S.accounts[ac('livretA')], laPct = la && la.cap ? val('livretA') / la.cap * 100 : null;

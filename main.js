@@ -39,9 +39,11 @@ function renderBudgetSum() {
     capTxt = mm < 0 ? `Le Livret A n'atteint pas son plafond sur ${S.horizon} ans.` : mm === 0 ? 'Le Livret A est déjà au plafond.' : `Le Livret A atteint son plafond en <b>${mLabel(mm)}</b>, puis le surplus part vers PEA / CTO / AV.`;
   }
   $('#budgetSum').innerHTML = `<div class="sumrow"><span>Revenus</span><b class="num">${eur(B.income)}</b></div>
-    <div class="sumrow"><span>Charges lissées</span><b class="num">−${eur(B.charges)}</b></div>
+    <div class="sumrow"><span>Charges lissées</span><b class="num">−${eur(B.fixed)}</b></div>
+    ${B.unf > 0 ? `<div class="sumrow"><span>Provision pour imprévus</span><b class="num">−${eur(B.unf)}</b></div>` : ''}
     <div class="sumrow"><span>Versements programmés</span><b class="num">−${eur(B.manual)}</b></div>
     <div class="sumrow big"><span>Surplus à répartir</span><b class="num ${B.surplus < 0 ? 'neg' : 'pos'}">${eur(B.surplus)} / mois</b></div>
+    ${S.unf.on ? `<div class="muted small">Selon l'année, la provision pèse de ${eur(S.unf.amount * 0.5 / 12)} à ${eur(S.unf.amount * 1.8 / 12)} par mois (de la moitié à presque le double de la moyenne).</div>` : ''}
     ${B.surplus < 0 ? `<div class="callout warn">Budget déficitaire : la trésorerie est entamée chaque mois. Réduisez des versements ou des charges.</div>` : ''}
     <div class="muted small">${S.auto.on ? capTxt : 'Répartition automatique désactivée : le surplus reste sur le compte courant.'}</div>`;
   S.accounts.forEach((a, i) => { const el = $(`[data-bal="${a.id}"]`); if (el) el.textContent = eur(a.balance, 2); });
