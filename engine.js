@@ -54,7 +54,8 @@ function defaultState() {
         sumLines: true, detail: [{ name: 'NVIDIA', amount: 300 }, { name: 'Anthropic', amount: 200 }] },
       { id: 'obl', name: 'Obligataire (Trade Republic)', kind: 'obl', balance: 0, monthly: 0, rateClass: 'oblig', risk: 'balanced', env: 'Obligataire', taxKind: 'pfu', color: '#F2994A' },
       { id: 'av', name: 'Assurance-vie (Horizeo 2)', kind: 'av', balance: 500, monthly: 50, ucShare: 60, openDate: '2026-07-30', risk: 'balanced', env: 'Assurance-vie', taxKind: 'av', color: '#D6477F',
-        detail: [{ name: 'Vega Euro Rendement', w: 34 }, { name: 'Ostrum Global Minvol', w: 33 }, { name: 'Allocation Pilotée Équilibre', w: 33 }] }
+        detail: [{ name: 'Vega Euro Rendement', w: 34 }, { name: 'Ostrum Global Minvol', w: 33 }, { name: 'Allocation Pilotée Équilibre', w: 33 }] },
+      { id: 'casden', name: 'Compte sur Livret CASDEN', kind: 'autre', balance: 0, monthly: 0, rateClass: 'custom', customRate: 0.75, risk: 'secure', env: 'Livrets', taxKind: 'pfu', casden: true, color: '#E2B93B' }
     ]
   };
 }
