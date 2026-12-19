@@ -233,10 +233,24 @@ function lineGrowth(d, scen) {
   if (i.empty || i.central === undefined) return lnum(d.rate);
   return i[scen || 'central'];
 }
+// Attributions gratuites : 1 action pour fn détenues, tous les fe ans depuis la date fl ; majoration de 10 % si nominatif (fy)
+function freeEvents(d, end) {
+  const n = Math.round(+d.fn || 0), ev = [];
+  if (n < 1 || !/^\d{4}-\d{2}-\d{2}$/.test(d.fl || '')) return ev;
+  const f = Math.min(10, Math.max(1, Math.round(+d.fe) || 2)), b = new Date(d.fl + 'T00:00:00Z');
+  if (isNaN(b)) return ev;
+  for (let k = 1; k <= 40; k++) { const t = new Date(Date.UTC(b.getUTCFullYear() + k * f, b.getUTCMonth(), b.getUTCDate())); if (t > end) break; ev.push(t); }
+  return ev;
+}
+const freeK = (d) => (d.fy ? 1.1 : 1);
+function freePlan(d, end) {
+  const n = Math.round(+d.fn || 0); let q = +d.qty || 0; const cost = q * (+d.pru || 0);
+  return freeEvents(d, end).map(t => { const raw = q * freeK(d) / n, add = Math.floor(raw + 1e-9), rompu = raw - add; q += add; return { t, add, rompu, qty: q, pru: q > 0 && cost > 0 ? cost / q : null }; });
+}
 function lineSpec(a, S) {
   if ((a.kind !== 'pea' && a.kind !== 'cto') || !Array.isArray(a.detail)) return null;
   const L = a.detail.filter(d => (+d.amount || 0) > 0);
-  return L.length && L.some(d => d.liquid || lineGrowth(d, S.lineScen) !== null) ? L : null;
+  return L.length && L.some(d => d.liquid || +d.fn > 0 || lineGrowth(d, S.lineScen) !== null) ? L : null;
 }
 function pruBasis(a) {
   if ((a.kind !== 'pea' && a.kind !== 'cto') || !Array.isArray(a.detail)) return +a.balance || 0;
@@ -259,7 +273,7 @@ function simulate(S, scen) {
     if (spec) {
       const tot = spec.reduce((t, l) => t + (+l.amount || 0), 0);
       names = spec.map(l => l.name);
-      lines = spec.map(l => ({ v: bal * (+l.amount || 0) / tot, liquid: !!l.liquid, rate: lineGrowth(l, S.lineScen) !== null ? lineGrowth(l, S.lineScen) / 100 : (l.liquid ? 0 : rate) }));
+      lines = spec.map(l => ({ ev: freeEvents(l, monthDate(N)), mult: (1 + freeK(l) / Math.max(1, +l.fn || 1)) / (1 + 1 / Math.max(1, +l.fn || 1)), v: bal * (+l.amount || 0) / tot, liquid: !!l.liquid, rate: lineGrowth(l, S.lineScen) !== null ? lineGrowth(l, S.lineScen) / 100 : (l.liquid ? 0 : rate) }));
     }
     return { a, v: bal, b: pruBasis(a), rate, open: true, drop: d, extra, lines, names };
   });
@@ -289,7 +303,7 @@ function simulate(S, scen) {
     A.forEach(x => {
       if (!x.open) return;
       const gm = (r, ex) => { let g = Math.pow(1 + r, 1 / 12) - 1; if (rec && x.drop && ex) g = (1 + g) * (1 + x.extra) - 1; return g; };
-      if (x.lines) { x.lines.forEach(l => { l.v *= 1 + gm(l.rate, !l.liquid); }); x.v = x.lines.reduce((t, l) => t + l.v, 0); }
+      if (x.lines) { const t0 = monthDate(m - 1), t1 = monthDate(m); x.lines.forEach(l => { l.v *= 1 + gm(l.rate, !l.liquid); if (l.ev && l.ev.some(t => t > t0 && t <= t1)) l.v *= l.mult; }); x.v = x.lines.reduce((t, l) => t + l.v, 0); }
       else x.v *= 1 + gm(x.rate, true);
     });
     if (bub && m === shockM) A.forEach(x => { if (x.open && x.drop) { if (x.lines) { x.lines.forEach(l => { if (!l.liquid) l.v *= 1 - x.drop; }); x.v = x.lines.reduce((t, l) => t + l.v, 0); } else x.v *= 1 - x.drop; } });
@@ -328,4 +342,4 @@ function bubbleImpact(S, std, bul) {
   return { euros, years: euros / avgGain, netEuros: std.net[N] - bul.net[N] };
 }
 
-if (typeof module !== 'undefined') module.exports = { finInfo, modelInfo, lineGrowth, estimateIR, irRate, defaultState, simulate, budget, taxAt, bubbleImpact, accRate, PRESETS, TAX, monthDate };
+if (typeof module !== 'undefined') module.exports = { freeEvents, freePlan, finInfo, modelInfo, lineGrowth, estimateIR, irRate, defaultState, simulate, budget, taxAt, bubbleImpact, accRate, PRESETS, TAX, monthDate };

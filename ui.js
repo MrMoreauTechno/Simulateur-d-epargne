@@ -33,6 +33,7 @@ function validate(s) {
     a.id = String(a.id).replace(/[^\w-]/g, '').slice(0, 20) || newId();
     if (a.kind === 'av') { a.ucShare = Math.min(100, Math.max(0, a.ucShare || 0)); }
     if (a.detail && !Array.isArray(a.detail)) a.detail = [];
+    (a.detail || []).forEach(x => { x.fn = Math.min(1000, Math.max(0, Math.round(+x.fn) || 0)); x.fe = Math.min(10, Math.max(1, Math.round(+x.fe) || 2)); x.fl = /^\d{4}-\d{2}-\d{2}$/.test(x.fl || '') ? x.fl : ''; x.fy = x.fy === true; });
   });
   s.lineScen = pick(s.lineScen, ['prudent', 'central', 'favorable'], 'central');
   if (!s.hist || typeof s.hist !== 'object' || Array.isArray(s.hist)) s.hist = {};
@@ -104,7 +105,16 @@ function modelSummary(d) {
   const tag = f.used === 'mix' ? '<span class="tag">données croisées</span>' : '<span class="tag w">données non croisées</span>';
   return `${tag} <div class="small"><b>${esc(f.note)}</b></div>${histPart(f.h)}<div class="small">Fondamentaux : <b>${r(f.f.central)}</b></div>${fundPart(f.f)}${rates}`;
 }
-function refreshModels() { S.accounts.forEach((a, i) => (a.detail || []).forEach((d, j) => { const el = $(`#mres-${i}-${j}`); if (el && d.model) el.innerHTML = modelSummary(d); })); }
+function freeSummary(d) {
+  if (!(+d.fn > 0)) return '<span class="muted small">Aucune attribution gratuite prise en compte.</span>';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.fl || '')) return '<span class="muted small">Indiquez la date de la dernière attribution.</span>';
+  const pl = freePlan(d, monthDate(S.horizon * 12)), f = (t) => t.toISOString().slice(0, 10).split('-').reverse().join('/'), nb = (v) => v.toFixed(2).replace('.', ',');
+  if (!pl.length) return '<span class="muted small">Aucune attribution avant la fin de l’horizon.</span>';
+  return pl.map(p => `<div class="small">${f(p.t)} : <b>+${p.add}</b> action${p.add > 1 ? 's' : ''}${+d.qty > 0 ? ` (total ${p.qty}${p.pru ? ', PRU ' + nb(p.pru) + ' €' : ''})` : ''}, rompu ${nb(p.rompu)} action en espèces</div>`).join('') +
+    `<div class="small muted">Le cours baisse d’autant : la valeur de la ligne ne change pas, sauf la majoration nominatif. Date et rythme futurs non garantis. Rompus et dividendes non simulés.</div>`;
+}
+function refreshModels() {
+  S.accounts.forEach((a, i) => (a.detail || []).forEach((d, j) => { const el = $(`#free-${i}-${j}`); if (el) el.innerHTML = freeSummary(d); })); S.accounts.forEach((a, i) => (a.detail || []).forEach((d, j) => { const el = $(`#mres-${i}-${j}`); if (el && d.model) el.innerHTML = modelSummary(d); })); }
 
 const gainOf = (d) => { const c = (+d.qty > 0 && +d.pru > 0) ? d.qty * d.pru : lnum(d.cost); return c === null || c === undefined || !(+d.amount > 0) ? null : Math.round((d.amount - c) * 100) / 100; };
 function detailEditor(i, a) {
@@ -118,7 +128,13 @@ function detailEditor(i, a) {
       <label class="fld"><span>Cours actuel (€)</span><input class="in" type="number" min="0" step="any" data-path="${P}${j}.price" value="${d.price ?? ''}" placeholder="0"></label>
       <label class="fld"><span>Gain / perte (€)</span><input class="in" type="number" step="any" data-path="${P}${j}.gain" value="${gainOf(d) ?? ''}" placeholder="–"></label></div>
       <div class="row3"><label class="fld"><span>Croissance %/an</span><input class="in" type="number" step="0.1" data-path="${P}${j}.rate" value="${d.rate ?? ''}" placeholder="auto"></label></div>
-      <label class="chk"><input type="checkbox" data-path="${P}${j}.liquid" ${d.liquid ? 'checked' : ''}> Ligne de liquidités (non touchée par la bulle)</label>${d.model ? modelEditor(i, j, d) : ''}` : ''}</div>`).join('');
+      <label class="chk"><input type="checkbox" data-path="${P}${j}.liquid" ${d.liquid ? 'checked' : ''}> Ligne de liquidités (non touchée par la bulle)</label>
+      <details class="mdl" data-k="f${i}-${j}"><summary>Actions gratuites <span class="tag">${+d.fn > 0 ? '1 pour ' + (+d.fn) : 'aucune'}</span></summary><div class="mdl-b">
+        <div class="row4"><label class="fld"><span>1 gratuite pour…</span><input class="in" type="number" min="0" step="1" data-path="${P}${j}.fn" value="${d.fn || ''}" placeholder="0 = aucune"></label>
+        <label class="fld"><span>Dernière attribution</span><input class="in" type="date" data-path="${P}${j}.fl" value="${esc(d.fl || '')}"></label>
+        <label class="fld"><span>Tous les (ans)</span><input class="in" type="number" min="1" max="10" step="1" data-path="${P}${j}.fe" value="${d.fe || 2}"></label></div>
+        <label class="chk"><input type="checkbox" data-path="${P}${j}.fy" ${d.fy ? 'checked' : ''}> Titres au nominatif depuis 2 années civiles pleines (+10 %)</label>
+        <div class="mres" id="free-${i}-${j}"></div></div></details>${d.model ? modelEditor(i, j, d) : ''}` : ''}</div>`).join('');
   const sum = (a.detail || []).reduce((t, d) => t + (+d.amount || 0), 0);
   return `<div class="sub">Lignes ${amt ? '(valeur actuelle, PRU, croissance)' : '(poids)'}</div>${amt ? `<p class="muted small" style="margin:0">Valeur actuelle = quantité × cours du jour. Le PRU sert à calculer vos plus-values (donc l'impôt). Croissance vide = taux du compte.</p>` : ''}${rows}<button class="btn ghost" data-act="addDet" data-i="${i}">+ Ligne</button>` +
     (amt ? sw('Solde du compte = somme des lignes', `accounts.${i}.sumLines`, a.sumLines) + `<div class="muted small">Total des lignes : <b id="sum-${i}">${eur(sum, 2)}</b></div>` : '');
@@ -257,7 +273,9 @@ document.addEventListener('input', (e) => {
   if (!/^(accounts\.\d+\.|charges\.\d+\.|profile\.|tax\.|income\.|bubble\.|lj\.|split\.|auto\.|rates\.|horizon|selYear|netLine|cashSeuil|adv\.|lineScen)/.test(t.dataset.path)) return;
   setPath(S, t.dataset.path, v);
   const cm = t.dataset.path.match(/^accounts\.(\d+)\.detail\.(\d+)\.name$/);
+  if (cm && /^air liquide$/i.test(v)) { const d0 = S.accounts[+cm[1]].detail[+cm[2]]; if (!d0.fn) { d0.fn = 10; d0.fl = '2026-06-10'; d0.fe = 2; renderAccounts(); } }
   if (cm) { const c = CATALOG.find(x => x.n === v), d = S.accounts[+cm[1]].detail[+cm[2]]; if (c && d.model) { if (c.seed && !d.model.sources.length) { d.model.sources = c.seed.map(s => Object.assign({}, s)); d.model.mode = 'hist'; } renderAccounts(); } }
+  if (/\.detail\.\d+\.f[nley]$/.test(t.dataset.path)) refreshModels();
   if (/\.model\.(mode|agg)$/.test(t.dataset.path)) renderAccounts();
   if (/\.model\./.test(t.dataset.path)) refreshModels();
   const lm = t.dataset.path.match(/^accounts\.(\d+)\.detail\.(\d+)\.(qty|price|pru|gain|amount)$/);
