@@ -27,7 +27,7 @@
   <details class="card" open><summary><span class="ico">1</span>Comptes et soldes</summary>
     <div class="card-b"><div id="accounts" style="display:flex;flex-direction:column;gap:8px"></div>
       <div class="row" style="grid-template-columns:1fr auto;align-items:end">
-        <label class="fld"><span>Ajouter un compte / support</span><select id="tplSel" class="in"><option value="ldds">LDDS</option><option value="per">PER</option><option value="casden">CASDEN</option><option value="crypto">Crypto</option><option value="autre">Autre</option></select></label>
+        <label class="fld"><span>Ajouter un compte / support</span><select id="tplSel" class="in"><option value="ldds">LDDS</option><option value="per">PER</option><option value="casden">Compte sur Livret CASDEN</option><option value="casdends">Dépôt Solidarité CASDEN (points)</option><option value="crypto">Crypto</option><option value="autre">Autre</option></select></label>
         <button class="btn primary" data-act="addAcc">+ Ajouter</button></div></div></details>
   <details class="card" open><summary><span class="ico">2</span>Revenus, charges et budget</summary>
     <div class="card-b"><div id="budgetIn" style="display:flex;flex-direction:column;gap:10px"></div>
@@ -89,6 +89,16 @@
       <div class="sub">Projection du montant investi (hors comptes existants, avant impôts)</div><div class="chart-box sm" style="padding:0"><canvas id="cAdvLine" role="img" aria-label="Projection"></canvas></div>
       <p class="muted small" style="margin:0">Fourchette indicative fondée sur les taux de référence du simulateur et une volatilité moyenne par classe d'actifs. Les performances passées ne préjugent pas des résultats futurs.</p></div></details>
 
+  <details class="card" id="xInc"><summary><span class="ico">€</span>Revenus d'intérêts, par mois et par an<span class="tag">indépendant</span></summary>
+    <div class="card-b"><p class="muted small" style="margin:0">Si vous preniez chaque année les gains de vos comptes comme revenu. Ne modifie rien d'autre.</p>
+      <div id="xIncF"></div><div id="xIncO"></div><div class="chart-box sm" style="padding:0"><canvas id="cXInc" role="img" aria-label="Gains annuels par compte"></canvas></div></div></details>
+  <details class="card" id="xPrj"><summary><span class="ico">⌂</span>Simulation d'achat (maison, voiture…)<span class="tag">indépendant</span></summary>
+    <div class="card-b"><div id="xPrjF" style="display:flex;flex-direction:column;gap:10px"></div><div id="xPrjO"></div><div class="chart-box sm" style="padding:0"><canvas id="cXPrj" role="img" aria-label="Épargne avec et sans le projet"></canvas></div></div></details>
+  <details class="card" id="xImm"><summary><span class="ico">🏢</span>Immobilier locatif : achat, frais, crédit et rente<span class="tag">indépendant</span></summary>
+    <div class="card-b"><div id="xImmF" style="display:flex;flex-direction:column;gap:10px"></div><div id="xImmO"></div><div class="chart-box sm" style="padding:0"><canvas id="cXImm" role="img" aria-label="Cash-flow et enrichissement"></canvas></div></div></details>
+  <details class="card" id="xCas"><summary><span class="ico">C</span>CASDEN : points et taux d'emprunt réduit<span class="tag">indépendant</span></summary>
+    <div class="card-b"><div id="xCasF" style="display:flex;flex-direction:column;gap:10px"></div><div id="xCasO"></div><div class="chart-box sm" style="padding:0"><canvas id="cXCas" role="img" aria-label="Points CASDEN"></canvas></div></div></details>
+
 </main>
 </div>
 <footer>Outil de simulation à titre informatif, ce n'est pas un conseil en investissement. Taux historiques indicatifs et arrondis. Les performances passées ne préjugent pas des résultats futurs. Les soldes et réglages sont conservés dans ce navigateur.</footer>
@@ -99,6 +109,7 @@
 <script src="ui.js"></script>
 <script src="charts.js"></script>
 <script src="extra.js"></script>
+<script src="extra2.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

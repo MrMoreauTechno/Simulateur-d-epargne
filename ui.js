@@ -247,13 +247,14 @@ function renderBubble() {
     `<p class="muted small" style="margin:0">L'assurance-vie subit la baisse du PEA au prorata de ses unités de compte.</p>`;
 }
 
-function renderAll() { renderAccounts(); renderBudget(); renderRates(); renderTax(); renderBubble(); syncRates(); }
+function renderAll() { renderAccounts(); renderBudget(); renderRates(); renderTax(); renderBubble(); syncRates(); if (typeof renderXForms === 'function') renderXForms(); }
 
 function newId() { return 'x' + Math.random().toString(36).slice(2, 7); }
 const TPL = {
   ldds: { name: 'LDDS', cap: 12000, rateClass: 'livret', risk: 'secure', env: 'Livrets', taxKind: 'none' },
   per: { name: 'PER (approx. flat tax)', rateClass: 'monde', risk: 'dynamic', env: 'PER', taxKind: 'pfu' },
-  casden: { name: 'CASDEN', rateClass: 'livret', risk: 'secure', env: 'Livrets', taxKind: 'none' },
+  casden: { name: 'Compte sur Livret CASDEN', rateClass: 'custom', customRate: 0.75, risk: 'secure', env: 'Livrets', taxKind: 'pfu', casden: true },
+  casdends: { name: 'Dépôt Solidarité CASDEN', rateClass: 'custom', customRate: 0, risk: 'secure', env: 'Livrets', taxKind: 'pfu', casden: true },
   crypto: { name: 'Crypto', rateClass: 'tech', risk: 'tech', env: 'Crypto', taxKind: 'pfu' },
   autre: { name: 'Nouveau support', rateClass: 'fonds', risk: 'balanced', env: 'Autre', taxKind: 'pfu' }
 };
@@ -271,7 +272,7 @@ document.addEventListener('input', (e) => {
   if (/\.model\.(agg|per|pick|mode|unit|cur)$/.test(t.dataset.path) && t.tagName === 'SELECT') v = String(t.value);
   if (t.tagName === 'SELECT' && (v === 'true' || v === 'false')) v = v === 'true';
   else if (t.tagName === 'SELECT' && v !== '' && !isNaN(+v)) v = +v;
-  if (!/^(accounts\.\d+\.|charges\.\d+\.|profile\.|tax\.|income\.|bubble\.|lj\.|split\.|auto\.|rates\.|horizon|selYear|netLine|cashSeuil|adv\.|lineScen)/.test(t.dataset.path)) return;
+  if (!/^(accounts\.\d+\.|charges\.\d+\.|profile\.|tax\.|income\.|bubble\.|lj\.|split\.|auto\.|rates\.|horizon|selYear|netLine|cashSeuil|adv\.|x\.|lineScen)/.test(t.dataset.path)) return;
   setPath(S, t.dataset.path, v);
   const cm = t.dataset.path.match(/^accounts\.(\d+)\.detail\.(\d+)\.name$/);
   if (cm && /^air liquide$/i.test(v)) { const d0 = S.accounts[+cm[1]].detail[+cm[2]]; if (!d0.fn) { d0.fn = 10; d0.fl = '2026-06-10'; d0.fe = 2; renderAccounts(); } }
