@@ -159,25 +159,49 @@ function aggVals(v, agg) {
   return v.reduce((t, x) => t + x, 0) / n;
 }
 /* Modèle de croissance d'une ligne : historique multi-sources ou fondamentaux. Renvoie des % annuels. */
-function modelInfo(d) {
-  const m = d.model;
-  if (!m || (m.mode !== 'hist' && m.mode !== 'fund')) return null;
-  if (m.mode === 'hist') {
-    const src = Array.isArray(m.sources) ? m.sources : [], per = {}, spread = {};
-    for (const p of [5, 10, 20]) {
-      const vals = (m.agg === 'pick' ? [src[m.pick]] : src).filter(Boolean).map(s => lnum(s['y' + p])).filter(v => v !== null);
-      per[p] = aggVals(vals, m.agg === 'pick' ? 'mean' : m.agg); spread[p] = vals.length > 1 ? Math.max(...vals) - Math.min(...vals) : null;
-    }
-    const arr = [per[5], per[10], per[20]].filter(v => v !== null);
-    if (!arr.length) return { mode: 'hist', n: src.length, empty: true, per, spread };
-    const fx = m.per !== 'mix' ? per[m.per] : null, fixed = fx !== null && fx !== undefined;
-    return { mode: 'hist', n: src.length, per, spread, central: fixed ? fx : arr.reduce((t, v) => t + v, 0) / arr.length, prudent: fixed ? fx : Math.min(...arr), favorable: fixed ? fx : Math.max(...arr) };
+function histInfo(m) {
+  const src = Array.isArray(m.sources) ? m.sources : [], per = {}, spread = {};
+  for (const p of [5, 10, 20]) {
+    const vals = (m.agg === 'pick' ? [src[m.pick]] : src).filter(Boolean).map(s => lnum(s['y' + p])).filter(v => v !== null);
+    per[p] = aggVals(vals, m.agg === 'pick' ? 'mean' : m.agg); spread[p] = vals.length > 1 ? Math.max(...vals) - Math.min(...vals) : null;
   }
-  const f = m.fund || {}, r2 = lnum(f.r2), r1 = lnum(f.r1), r0 = lnum(f.r0), div = lnum(f.div) || 0, multi = lnum(f.multi) || 0, margin = lnum(f.margin) ?? 4;
+  const arr = [per[5], per[10], per[20]].filter(v => v !== null);
+  if (!arr.length) return { mode: 'hist', n: src.length, empty: true, per, spread };
+  const fx = m.per !== 'mix' ? per[m.per] : null, fixed = fx !== null && fx !== undefined;
+  return { mode: 'hist', n: src.length, per, spread, central: fixed ? fx : arr.reduce((t, v) => t + v, 0) / arr.length, prudent: fixed ? fx : Math.min(...arr), favorable: fixed ? fx : Math.max(...arr) };
+}
+const cagrOf = (rows, k) => {
+  const v = rows.filter(r => lnum(r[k]) !== null && +r[k] > 0);
+  if (v.length < 2) return null;
+  const f = v[0], l = v[v.length - 1], yrs = l.y - f.y;
+  return yrs > 0 ? Math.max(-30, Math.min(50, (Math.pow(l[k] / f[k], 1 / yrs) - 1) * 100)) : null;
+};
+/* Données financières saisies (CA, EBITDA, résultat net par année) : variations, marges, alertes de cohérence. */
+function finInfo(m) {
+  const rows = (Array.isArray(m.fin) ? m.fin : []).map(r => ({ y: lnum(r.y), ca: lnum(r.ca), ebitda: lnum(r.ebitda), rn: lnum(r.rn) })).filter(r => r.y !== null).sort((a, b) => a.y - b.y);
+  if (!rows.length) return null;
+  const warn = [];
+  rows.forEach((r, i) => {
+    const p = rows[i - 1];
+    ['ca', 'ebitda', 'rn'].forEach(k => { r['v_' + k] = p && r[k] !== null && p[k] !== null && p[k] > 0 ? (r[k] / p[k] - 1) * 100 : null; });
+    r.mn = r.ca > 0 && r.rn !== null ? 100 * r.rn / r.ca : null; r.me = r.ca > 0 && r.ebitda !== null ? 100 * r.ebitda / r.ca : null;
+    if (r.ca !== null && r.ebitda !== null && r.ebitda > r.ca) warn.push(`${r.y} : EBITDA supérieur au chiffre d’affaires`);
+    if (r.ebitda !== null && r.rn !== null && r.rn > r.ebitda && r.ebitda > 0) warn.push(`${r.y} : résultat net supérieur à l’EBITDA`);
+    if (p && r.y === p.y) warn.push(`${r.y} : année en double`);
+    ['ca', 'ebitda', 'rn'].forEach(k => { if (r['v_' + k] !== null && Math.abs(r['v_' + k]) > 300) warn.push(`${r.y} : variation ${k.toUpperCase()} de ${Math.round(r['v_' + k])} % à vérifier`); });
+  });
+  const c = { rn: cagrOf(rows, 'rn'), ebitda: cagrOf(rows, 'ebitda'), ca: cagrOf(rows, 'ca') };
+  const base = c.rn !== null ? 'rn' : c.ebitda !== null ? 'ebitda' : c.ca !== null ? 'ca' : null;
+  return { rows, c, base, g: base ? c[base] : null, baseLabel: { rn: 'résultat net', ebitda: 'EBITDA', ca: 'chiffre d’affaires' }[base], warn };
+}
+function fundInfo(m) {
+  const f = m.fund || {}, fi = finInfo(m), rn = fi ? fi.rows.filter(r => r.rn !== null).slice(-3).map(r => r.rn) : [];
+  const [r2, r1, r0] = rn.length >= 3 ? rn : [lnum(f.r2), lnum(f.r1), lnum(f.r0)];
+  const div = lnum(f.div) || 0, multi = lnum(f.multi) || 0, margin = lnum(f.margin) ?? 4;
   let g = lnum(f.gExp), diag = '';
-  const auto = r0 !== null && r2 !== null && r0 > 0 && r2 > 0 ? Math.max(-20, Math.min(40, (Math.pow(r0 / r2, 0.5) - 1) * 100)) : null;
+  const auto = fi && fi.g !== null ? fi.g : (r0 !== null && r2 !== null && r0 > 0 && r2 > 0 ? Math.max(-20, Math.min(40, (Math.pow(r0 / r2, 0.5) - 1) * 100)) : null);
   if (r0 !== null && r2 !== null) {
-    if (r0 > 0 && r2 > 0) diag = auto >= 10 ? 'Résultats en croissance.' : auto >= 0 ? 'Résultats stables.' : 'Bénéfices en recul : à surveiller.';
+    if (r0 > 0 && r2 > 0) diag = auto !== null && auto >= 10 ? 'Résultats en croissance.' : auto !== null && auto >= 0 ? 'Résultats stables.' : 'Bénéfices en recul : à surveiller.';
     else if (r0 > 0 && r2 <= 0) diag = 'Retour au bénéfice : redressement en cours.';
     else if (r0 < 0 && r2 > 0) diag = 'Passage récent en perte : cyclique ou déclin ? À surveiller.';
     else if (r0 < 0 && r1 !== null && r0 > r1 && r1 > r2) diag = 'La perte se réduit : perte de passage probable si la tendance continue.';
@@ -187,7 +211,21 @@ function modelInfo(d) {
   if (g === null) g = auto === null ? 0 : auto;
   const sec = lnum(f.sector), central = g + div + multi;
   if (sec !== null) diag += central >= sec ? ` Au-dessus du secteur (${sec} %/an).` : ` En dessous du secteur (${sec} %/an).`;
-  return { mode: 'fund', central, prudent: central - margin, favorable: central + margin, diag, g, noAuto: auto === null && lnum(f.gExp) === null };
+  return { mode: 'fund', central, prudent: central - margin, favorable: central + margin, diag, g, fin: fi, noAuto: auto === null && lnum(f.gExp) === null };
+}
+function modelInfo(d) {
+  const m = d.model;
+  if (!m || !['hist', 'fund', 'cross'].includes(m.mode)) return null;
+  if (m.mode === 'hist') return histInfo(m);
+  if (m.mode === 'fund') return fundInfo(m);
+  const h = histInfo(m), f = fundInfo(m), tol = lnum(m.tol) ?? 5, wf = Math.min(1, Math.max(0, (lnum(m.wf) ?? 50) / 100));
+  if (h.empty || h.central === undefined) return Object.assign({}, f, { mode: 'cross', h, f, used: 'fund', note: 'Aucune donnée historique : seuls les fondamentaux sont utilisés.' });
+  if (f.noAuto && !f.fin) return Object.assign({}, h, { mode: 'cross', h, f, used: 'hist', note: 'Pas de donnée financière exploitable : l’historique est conservé tel quel.' });
+  const diff = Math.abs(h.central - f.central), coherent = diff <= tol;
+  if (!coherent && !m.force) return Object.assign({}, h, { mode: 'cross', h, f, diff, coherent, used: 'hist', note: `Incohérent (écart ${diff.toFixed(1).replace('.', ',')} pts, seuil ${tol}) : l’historique seul est utilisé.` });
+  const mix = (a, b) => (1 - wf) * a + wf * b;
+  return { mode: 'cross', h, f, diff, coherent, used: 'mix', central: mix(h.central, f.central), prudent: mix(h.prudent, f.prudent), favorable: mix(h.favorable, f.favorable),
+    note: coherent ? `Cohérent (écart ${diff.toFixed(1).replace('.', ',')} pts) : moyenne ${Math.round((1 - wf) * 100)} % historique et ${Math.round(wf * 100)} % fondamentaux.` : 'Écart important, mais utilisation forcée.' };
 }
 function lineGrowth(d, scen) {
   const i = modelInfo(d);
@@ -290,4 +328,4 @@ function bubbleImpact(S, std, bul) {
   return { euros, years: euros / avgGain, netEuros: std.net[N] - bul.net[N] };
 }
 
-if (typeof module !== 'undefined') module.exports = { modelInfo, lineGrowth, estimateIR, irRate, defaultState, simulate, budget, taxAt, bubbleImpact, accRate, PRESETS, TAX, monthDate };
+if (typeof module !== 'undefined') module.exports = { finInfo, modelInfo, lineGrowth, estimateIR, irRate, defaultState, simulate, budget, taxAt, bubbleImpact, accRate, PRESETS, TAX, monthDate };
