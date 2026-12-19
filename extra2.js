@@ -28,7 +28,7 @@ const crdAt = (L, k) => { if (L.P <= 0 || k >= L.n) return 0; if (k <= 0) return
 
 /* CASDEN : points et baisse de taux (barème modifiable, non vérifié) */
 function casPts(m) {
-  const c = X().cas, mo = S.accounts.filter(a => a.casden).reduce((t, a) => t + (+a.monthly || 0), 0);
+  const c = X().cas, mo = S.accounts.filter(a => a.casden && (+a.monthly || 0) >= 30).reduce((t, a) => t + (+a.monthly || 0), 0);
   return nn(c.pts) + (c.open ? 1500 : 0) + (c.virt ? 1000 : 0) + (c.sal ? 500 : 0) + 1000 * Math.round(nn(c.parr, 0, 100)) + Math.max(0, m) * mo * nn(c.coef, 0, 1000) / 100;
 }
 const casCut = (m) => { const c = X().cas; return Math.min(nn(c.max, 0, 10), casPts(m) / 10000 * nn(c.per10k, 0, 10)); };
@@ -170,20 +170,29 @@ function renderXImm() {
 /* 4. CASDEN */
 function renderXCas() {
   if (!std) return;
-  const N = S.horizon * 12, lab = [], pts = [], cut = [], accs = S.accounts.filter(a => a.casden);
-  for (let y = 0; y <= S.horizon; y++) { lab.push(String(2026 + y)); pts.push(Math.round(casPts(12 * y))); cut.push(+casCut(12 * y).toFixed(2)); }
-  const mo = accs.reduce((t, a) => t + (+a.monthly || 0), 0), s1 = X().prj, im = X().imm;
+  const N = S.horizon * 12, lab = [], pts = [], dep = [], cut = [], idxs = S.accounts.map((a, i) => (a.casden ? i : -1)).filter(i => i >= 0), accs = idxs.map(i => S.accounts[i]);
+  const depAt = (m) => idxs.reduce((t, i) => t + std.accs[i].vals[m], 0);
+  for (let y = 0; y <= S.horizon; y++) { lab.push(String(2026 + y)); pts.push(Math.round(casPts(12 * y))); dep.push(Math.round(depAt(12 * y))); cut.push(+casCut(12 * y).toFixed(2)); }
+  const mo = accs.reduce((t, a) => t + (+a.monthly || 0), 0), low = accs.filter(a => (+a.monthly || 0) < 30), s1 = X().prj, im = X().imm;
   const dem = (o) => { const i = mIdx(o.date); return i && i >= 1 && i <= N ? casCut(i) : null; };
-  const eco = (o, base, cost) => { const i = mIdx(o.date), c = dem(o); if (c === null || c <= 0) return null; const A = Math.min(nn(o.apport), cost), P = cost - A; return loanOf(P, nn(o.rate), o.years, o.ins).tot - loanOf(P, Math.max(0, nn(o.rate) - c), o.years, o.ins).tot; };
-  const ep = eco(s1, 0, nn(s1.price) * (1 + nn(s1.fees) / 100)), ei = eco(im, 0, nn(im.price) + nn(im.works) + nn(im.price) * (nn(im.fees) + nn(im.other)) / 100);
+  const eco = (o, cost) => { const c = dem(o); if (c === null || c <= 0) return null; const P = cost - Math.min(nn(o.apport), cost); return loanOf(P, nn(o.rate), o.years, o.ins).tot - loanOf(P, Math.max(0, nn(o.rate) - c), o.years, o.ins).tot; };
+  const ep = eco(s1, nn(s1.price) * (1 + nn(s1.fees) / 100)), ei = eco(im, nn(im.price) + nn(im.works) + nn(im.price) * (nn(im.fees) + nn(im.other)) / 100);
   const lines = [];
   if (ep) lines.push(`Projet « ${esc(s1.name)} » : ${eur(ep)} de moins par mois, soit environ ${eur(ep * s1.years * 12)} sur la durée du prêt.`);
   if (ei) lines.push(`Immobilier locatif : ${eur(ei)} de moins par mois, soit environ ${eur(ei * im.years * 12)} sur la durée du prêt.`);
-  $('#xCasO').innerHTML = `${accs.length ? '' : '<div class="callout warn">Aucun compte CASDEN n’est ajouté. Utilisez « + Ajouter un compte » dans la section Comptes pour en créer un : ses versements mensuels génèrent des points.</div>'}
-    <div class="kpis">${xKpi('Points aujourd’hui', fpts(casPts(0)), 'saisis et offres cochées')}${xKpi('Points en ' + (2026 + S.horizon), fpts(casPts(N)), 'avec ' + eur(mo) + ' versés par mois')}${xKpi('Baisse de taux en ' + (2026 + S.horizon), '−' + cut[cut.length - 1].toFixed(2).replace('.', ',') + ' pt', 'selon votre barème')}</div>
+  $('#xCasO').innerHTML = `${accs.length ? '' : '<div class="callout warn">Aucun compte CASDEN n’est ajouté. Utilisez « + Ajouter un compte » dans la section Comptes (Dépôt Solidarité CASDEN) : ses versements mensuels génèrent des points.</div>'}
+    ${low.length && accs.length ? `<div class="callout warn">Versement mensuel inférieur à 30 € sur ${low.map(a => esc(a.name)).join(', ')} : aucun point n’est compté pour ce compte dans la simulation.</div>` : ''}
+    <div class="kpis">${xKpi('Argent déposé aujourd’hui', eur(depAt(0)), 'retirable à tout moment, sans frais')}${xKpi('Argent déposé en ' + (2026 + S.horizon), eur(depAt(N)), 'avec ' + eur(mo) + ' versés par mois')}
+    ${xKpi('Points aujourd’hui', fpts(casPts(0)), 'saisis et offres cochées')}${xKpi('Points en ' + (2026 + S.horizon), fpts(casPts(N)), 'acquis même après un retrait')}
+    ${xKpi('Baisse de taux en ' + (2026 + S.horizon), '−' + cut[cut.length - 1].toFixed(2).replace('.', ',') + ' pt', 'selon votre barème')}</div>
     ${lines.length ? `<div class="callout ok">${lines.join('<br>')}<br><span class="small">Cochez « Appliquer la baisse de taux des Points CASDEN » dans le projet concerné.</span></div>` : ''}
-    <p class="muted small" style="margin:6px 0 0">Fonctionnement : le Dépôt Solidarité CASDEN fait cumuler des points d’après vos versements ; ils restent acquis même après un retrait et réduisent le taux d’un futur prêt CASDEN. Le barème exact (points par euro, baisse de taux par tranche de points) dépend de l’offre en vigueur et n’est pas public sous forme de table : les valeurs ci-dessus sont des hypothèses à remplacer par votre simulation CASDEN. Le Compte sur Livret rapporte un intérêt (0,75 % brut d’après MoneyVox, à vérifier), alors que le Dépôt Solidarité sert surtout à gagner des points ; leurs taux sont à saisir.</p>`;
-  mk('cXCas', { type: 'line', data: { labels: lab, datasets: [{ label: 'Points CASDEN', data: pts, borderColor: '#14B8A6', backgroundColor: '#14B8A6', borderWidth: 2, pointRadius: 2, tension: 0.2 }] }, options: baseOpts({ plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${fpts(c.parsed.y)} points` } } } }) });
+    <p class="muted small" style="margin:6px 0 0">Fonctionnement retenu : le Dépôt Solidarité CASDEN se comporte comme un compte à taux 0 %, avec un versement mensuel d’au moins 30 €. L’argent reste disponible à tout moment et gratuitement, et les points restent acquis après un retrait. Les points réduisent le taux d’un futur prêt CASDEN. Le barème exact (points par euro, baisse de taux par tranche de points) dépend de l’offre en vigueur : les valeurs ci-dessus sont des hypothèses à remplacer par votre simulation CASDEN.</p>`;
+  const o = baseOpts(); o.scales.y.title = { display: true, text: 'Argent déposé', color: css('--muted') };
+  o.scales.y2 = { position: 'right', ticks: { color: css('--muted'), callback: (v) => fpts(v) }, grid: { display: false }, border: { display: false }, title: { display: true, text: 'Points', color: css('--muted') } };
+  o.plugins.tooltip = { callbacks: { label: (c) => c.dataset.yAxisID === 'y2' ? ` Points : ${fpts(c.parsed.y)}` : ` Argent déposé : ${eur(c.parsed.y)}` } };
+  mk('cXCas', { type: 'bar', data: { labels: lab, datasets: [
+    { type: 'bar', label: 'Argent déposé', data: dep, backgroundColor: '#2F80ED', borderWidth: 0, yAxisID: 'y' },
+    { type: 'line', label: 'Points CASDEN', data: pts, borderColor: '#14B8A6', backgroundColor: '#14B8A6', borderWidth: 2, pointRadius: 2, tension: 0.2, yAxisID: 'y2' }] }, options: o });
 }
 
 function renderXAll() {
