@@ -1,0 +1,219 @@
+/* Moteur de calcul : pur, sans DOM. Utilisable aussi sous Node pour les tests. */
+const TAX = { PS: 0.172, IR: 0.128, AV_IR8: 0.075, AV_ABAT: 4600, AV_ABAT_COUPLE: 9200, AV_SEUIL: 150000 };
+
+const RATE_CLASSES = {
+  livret: { label: 'Livret A / Livret Jeune', color: '#2F80ED',
+    src: 'Banque de France / taux réglementaire du Livret A, moyennes annuelles arrondies.' },
+  fonds: { label: 'Fonds en euros (AV)', color: '#D6477F',
+    src: 'France Assureurs, rendement moyen servi sur les fonds en euros.' },
+  monde: { label: 'Actions Monde (PEA)', color: '#27AE60',
+    src: 'MSCI World (dividendes réinvestis, en €), historique long terme.' },
+  tech: { label: 'Tech / CTO', color: '#9B51E0',
+    src: 'Nasdaq-100 / S&P 500 historique, secteur technologie.' },
+  oblig: { label: 'Obligations', color: '#F2994A',
+    src: 'Indices obligataires zone euro (type Bloomberg Euro Aggregate), ordre de grandeur.' }
+};
+// Moyennes annualisées indicatives, arrondies (%). À vérifier avant toute décision.
+const PRESETS = {
+  livret: { 5: 1.7, 10: 1.3, 20: 1.7 },
+  fonds: { 5: 2.0, 10: 1.9, 20: 2.4 },
+  monde: { 5: 11.0, 10: 9.6, 20: 7.6 },
+  tech: { 5: 16.5, 10: 17.0, 20: 13.5 },
+  oblig: { 5: 0.6, 10: 1.2, 20: 2.8 }
+};
+const RISKS = { secure: 'Sécurisé', balanced: 'Équilibré', dynamic: 'Dynamique / Actions', tech: 'Tech / IA' };
+
+function defaultState() {
+  return {
+    v: 1, horizon: 10, mode: 'compare', view: 'annual', netLine: false, selYear: 10, cashSeuil: 1500,
+    income: { base: 1670, primesOn: false, primes: 280 },
+    charges: [
+      { id: 'c1', name: 'Participation logement', amount: 350, freq: 'mois' },
+      { id: 'c2', name: 'Essence', amount: 120, freq: 'mois' },
+      { id: 'c3', name: 'Assurance auto', amount: 60, freq: 'mois' },
+      { id: 'c4', name: 'Alimentation', amount: 250, freq: 'mois' },
+      { id: 'c5', name: 'Téléphone', amount: 20, freq: 'mois' },
+      { id: 'c6', name: 'Abonnements mensuels', amount: 30, freq: 'mois' },
+      { id: 'c7', name: 'Abonnements annuels', amount: 120, freq: 'an' }
+    ],
+    auto: { on: true }, split: { pea: 60, cto: 20, av: 20 },
+    rates: { livret: { period: '10', custom: 1.5 }, fonds: { period: '10', custom: 2 },
+      monde: { period: '10', custom: 7 }, tech: { period: '10', custom: 12 }, oblig: { period: '10', custom: 2 } },
+    bubble: { year: 3, techDrop: 35, peaDrop: 15, recoveryYears: 4, recoverShare: 50 },
+    tax: { on: true, mode: 'auto', tmi: 30, peaOpen: '2025-01-01' },
+    profile: { status: 'salarie', couple: false, kids: 0, partnerNet: 0, hseExo: true },
+    lj: { close: true, date: '2027-12-31', target: 'livretA' },
+    accounts: [
+      { id: 'cash', name: 'Compte courant / Trésorerie', kind: 'cash', balance: 500, monthly: 0, rateClass: 'custom', customRate: 0, risk: 'secure', env: 'Trésorerie', taxKind: 'none', color: '#8A94A6' },
+      { id: 'livretA', name: 'Livret A', kind: 'livretA', balance: 5000, monthly: 0, cap: 22950, rateClass: 'livret', risk: 'secure', env: 'Livrets', taxKind: 'none', color: '#2F80ED' },
+      { id: 'livretJ', name: 'Livret Jeune', kind: 'livretJ', balance: 1000, monthly: 0, rateClass: 'livret', risk: 'secure', env: 'Livrets', taxKind: 'none', color: '#56CCF2' },
+      { id: 'pea', name: 'PEA (Trade Republic)', kind: 'pea', balance: 3000, monthly: 150, rateClass: 'monde', risk: 'dynamic', env: 'PEA', taxKind: 'pea', color: '#27AE60',
+        detail: [{ name: 'Schneider Electric', w: 20 }, { name: 'Air Liquide', w: 20 }, { name: 'PEA Global', w: 40 }, { name: 'MSCI Emerging Markets', w: 20 }] },
+      { id: 'cto', name: 'CTO (Trade Republic)', kind: 'cto', balance: 500, monthly: 50, rateClass: 'tech', risk: 'tech', env: 'CTO', taxKind: 'pfu', color: '#9B51E0',
+        detail: [{ name: 'NVIDIA', w: 60 }, { name: 'Anthropic', w: 40 }] },
+      { id: 'obl', name: 'Obligataire (Trade Republic)', kind: 'obl', balance: 0, monthly: 0, rateClass: 'oblig', risk: 'balanced', env: 'Obligataire', taxKind: 'pfu', color: '#F2994A' },
+      { id: 'av', name: 'Assurance-vie (Horizeo 2)', kind: 'av', balance: 500, monthly: 50, ucShare: 60, openDate: '2026-07-30', risk: 'balanced', env: 'Assurance-vie', taxKind: 'av', color: '#D6477F',
+        detail: [{ name: 'Vega Euro Rendement', w: 34 }, { name: 'Ostrum Global Minvol', w: 33 }, { name: 'Allocation Pilotée Équilibre', w: 33 }] }
+    ]
+  };
+}
+
+/* ---- Profil fiscal : barème IR 2026 (revenus 2025, loi de finances 2026, +0,9 %), indicatif ---- */
+const BAREME = [[11600, 0], [29579, 0.11], [84577, 0.30], [181917, 0.41], [Infinity, 0.45]];
+const STATUTS = {
+  salarie: { label: 'Salarié non-cadre', hse: true, hint: 'Salaire net : l’abattement de 10 % pour frais professionnels est appliqué.' },
+  cadre: { label: 'Cadre', hse: true, hint: 'Même calcul que le salarié. Le revenu plus élevé fait souvent monter la tranche marginale.' },
+  fonct: { label: 'Fonctionnaire / enseignant', hse: true, hint: 'Traitement net + primes. Les HSE / HSA peuvent être exonérées d’impôt dans la limite de 7 500 € par an.' },
+  chomage: { label: 'Demandeur d’emploi (ARE)', noPrimes: true, hint: 'Allocation chômage imposable comme un salaire (abattement 10 %). Pas de primes ni d’heures supplémentaires.' },
+  alternant: { label: 'Alternant / étudiant salarié', exo: true, hint: 'Revenus exonérés d’impôt jusqu’à environ un SMIC annuel (approximation à 21 700 €).' },
+  manuel: { label: 'Autre : je saisis ma tranche', hint: 'Vous choisissez vous-même votre tranche marginale d’imposition.' }
+};
+const ALT_PLAFOND = 21700, HSE_PLAFOND = 7500;
+function irBrut(revParPart, parts) {
+  let t = 0, prev = 0;
+  for (const [hi, r] of BAREME) { if (revParPart > prev) t += (Math.min(revParPart, hi) - prev) * r; prev = hi; }
+  return t * parts;
+}
+function estimateIR(S) {
+  const p = S.profile, st = STATUTS[p.status];
+  const primes = S.income.primesOn && !st.noPrimes ? +S.income.primes || 0 : 0;
+  const imp = (netMois, pr) => {
+    let a = Math.max(0, ((+netMois || 0) + pr) * 12 * 1.035); // net payé → net imposable (CSG non déductible, CRDS)
+    if (pr && p.hseExo && st.hse) a -= Math.min(pr * 12 * 1.035, HSE_PLAFOND);
+    if (st.exo) a = Math.max(0, a - ALT_PLAFOND);
+    return Math.max(0, a - Math.min(14556, Math.max(a > 0 ? 509 : 0, a * 0.1)));
+  };
+  let rev = imp(S.income.base, primes) + (p.couple ? imp(p.partnerNet, 0) : 0);
+  const kids = Math.max(0, +p.kids || 0), parts = (p.couple ? 2 : 1) + Math.min(kids, 2) * 0.5 + Math.max(0, kids - 2);
+  let ir = irBrut(rev / parts, parts);
+  const seuil = p.couple ? 3277 : 1982, dec = p.couple ? 1483 : 897;
+  if (ir < seuil) ir = Math.max(0, ir - Math.max(0, dec - 0.4525 * ir));
+  const q = rev / parts, tmi = (BAREME.find(([hi]) => q <= hi) || BAREME[4])[1];
+  return { rev, parts, ir, tmi: ir <= 0 ? 0 : tmi, avg: rev > 0 ? ir / rev : 0 };
+}
+function irRate(S) {
+  const e = estimateIR(S), t = S.tax;
+  const tmi = S.profile.status === 'manuel' ? +t.tmi : e.tmi * 100;
+  const mode = t.mode === 'auto' ? (tmi <= 11 ? 'bareme' : 'pfu') : t.mode;
+  return { mode, tmi, ir: mode === 'pfu' ? TAX.IR : tmi / 100, est: e };
+}
+let _ir = { ir: TAX.IR };
+
+function classRate(S, cls) {
+  const r = S.rates[cls];
+  return (r.period === 'custom' ? +r.custom : PRESETS[cls][r.period]) / 100;
+}
+function accRate(S, a) {
+  if (a.kind === 'av') {
+    const uc = (+a.ucShare || 0) / 100;
+    return (1 - uc) * classRate(S, 'fonds') + uc * (0.6 * classRate(S, 'monde') + 0.4 * classRate(S, 'oblig'));
+  }
+  if (a.rateClass === 'custom') return (+a.customRate || 0) / 100;
+  return classRate(S, a.rateClass);
+}
+function monthDate(m) { return new Date(Date.UTC(2026, 12 + m, 0)); } // dernier jour du mois m (m=0 : 31/12/2026)
+function yearsBetween(d0, d1) { return (d1 - new Date(d0 + 'T00:00:00Z')) / (365.25 * 864e5); }
+
+function budget(S) {
+  const income = (+S.income.base || 0) + (S.income.primesOn && !STATUTS[S.profile.status].noPrimes ? +S.income.primes || 0 : 0);
+  const charges = S.charges.reduce((t, c) => t + (c.freq === 'an' ? (+c.amount || 0) / 12 : +c.amount || 0), 0);
+  const manual = S.accounts.reduce((t, a) => t + (+a.monthly || 0), 0);
+  return { income, charges, manual, free: income - charges, surplus: income - charges - manual };
+}
+
+function taxAt(S, a, v, b, m) {
+  if (!S.tax.on) return 0;
+  const g = v - b;
+  if (g <= 0) return 0;
+  const t = S.tax, ir = _ir.ir, d = monthDate(m);
+  switch (a.taxKind) {
+    case 'pfu': return g * (ir + TAX.PS);
+    case 'pea': return g * (yearsBetween(t.peaOpen, d) >= 5 ? TAX.PS : ir + TAX.PS);
+    case 'av': {
+      if (yearsBetween(a.openDate, d) < 8) return g * (ir + TAX.PS);
+      const abat = S.profile.couple ? TAX.AV_ABAT_COUPLE : TAX.AV_ABAT;
+      const hi = b > TAX.AV_SEUIL ? (b - TAX.AV_SEUIL) / b : 0;
+      return g * TAX.PS + Math.max(0, g - abat) * ((1 - hi) * TAX.AV_IR8 + hi * TAX.IR);
+    }
+    default: return 0;
+  }
+}
+
+function shockOf(S, a) {
+  const B = S.bubble;
+  if (a.kind === 'av') return (B.peaDrop / 100) * ((+a.ucShare || 0) / 100);
+  if (a.rateClass === 'tech') return B.techDrop / 100;
+  if (a.rateClass === 'monde') return B.peaDrop / 100;
+  return 0;
+}
+
+function simulate(S, scen) {
+  _ir = irRate(S);
+  const N = S.horizon * 12, B = budget(S), bub = scen === 'bulle' && S.bubble.year <= S.horizon;
+  const shockM = S.bubble.year * 12, R = Math.max(1, S.bubble.recoveryYears * 12);
+  const A = S.accounts.map(a => {
+    const d = bub ? shockOf(S, a) : 0;
+    const extra = d > 0 ? Math.pow(Math.pow(1 / (1 - d), S.bubble.recoverShare / 100), 1 / R) - 1 : 0;
+    return { a, v: +a.balance || 0, b: +a.balance || 0, rate: accRate(S, a), open: true, drop: d, extra };
+  });
+  const find = k => A.find(x => x.a.kind === k && x.open);
+  const res = { N, accs: A.map(x => ({ id: x.a.id, vals: [x.v], basis: [x.b], tax: [taxAt(S, x.a, x.v, x.b, 0)] })) };
+  const add = (x, c) => { if (x && c > 0) { x.v += c; x.b += c; } return c > 0 && x ? c : 0; };
+  const dispatch = (amt, full) => {
+    if (amt <= 0) return;
+    const cash = find('cash');
+    if (full) {
+      if (cash) amt -= add(cash, Math.min(amt, Math.max(0, S.cashSeuil - cash.v)));
+      const la = find('livretA');
+      if (la && amt > 0) amt -= add(la, Math.min(amt, Math.max(0, (la.a.cap || Infinity) - la.v)));
+    }
+    if (amt > 0) {
+      const tg = ['pea', 'cto', 'av'].map(k => [find(k), S.split[k]]).filter(t => t[0] && t[1] > 0);
+      const tot = tg.reduce((s, t) => s + t[1], 0);
+      if (tot > 0) tg.forEach(t => add(t[0], amt * t[1] / tot)); else add(cash, amt);
+    }
+  };
+  for (let m = 1; m <= N; m++) {
+    const rec = bub && m > shockM && m <= shockM + R;
+    A.forEach(x => {
+      if (!x.open) return;
+      let g = Math.pow(1 + x.rate, 1 / 12) - 1;
+      if (rec && x.drop) g = (1 + g) * (1 + x.extra) - 1;
+      x.v *= 1 + g;
+    });
+    if (bub && m === shockM) A.forEach(x => { if (x.open && x.drop) x.v *= 1 - x.drop; });
+    let pool = 0;
+    A.forEach(x => {
+      let c = +x.a.monthly || 0;
+      if (!x.open || c <= 0) return;
+      if (x.a.cap) { const room = Math.max(0, x.a.cap - x.v); if (c > room) { pool += c - room; c = room; } }
+      x.v += c; x.b += c;
+    });
+    const cash = find('cash');
+    if (S.auto.on) dispatch(pool + Math.max(0, B.surplus), true);
+    else { dispatch(pool, false); if (B.surplus > 0) add(cash, B.surplus); }
+    if (B.surplus < 0 && cash) { cash.v += B.surplus; cash.b += B.surplus; }
+    const lj = find('livretJ');
+    if (lj && S.lj.close && monthDate(m) >= new Date(S.lj.date + 'T00:00:00Z')) {
+      const tgt = find(S.lj.target === 'pea' ? 'pea' : 'livretA') || cash;
+      tgt.v += lj.v; tgt.b += lj.v; lj.v = 0; lj.b = 0; lj.open = false;
+    }
+    A.forEach((x, i) => {
+      res.accs[i].vals.push(x.v); res.accs[i].basis.push(x.b); res.accs[i].tax.push(taxAt(S, x.a, x.v, x.b, m));
+    });
+  }
+  const sum = f => Array.from({ length: N + 1 }, (_, m) => res.accs.reduce((t, a) => t + f(a, m), 0));
+  res.gross = sum((a, m) => a.vals[m]);
+  res.basis = sum((a, m) => a.basis[m]);
+  res.tax = sum((a, m) => a.tax[m]);
+  res.net = res.gross.map((g, m) => g - res.tax[m]);
+  return res;
+}
+
+function bubbleImpact(S, std, bul) {
+  const N = std.N, euros = std.gross[N] - bul.gross[N];
+  const avgGain = Math.max(1, (std.gross[N] - std.basis[N]) / S.horizon);
+  return { euros, years: euros / avgGain, netEuros: std.net[N] - bul.net[N] };
+}
+
+if (typeof module !== 'undefined') module.exports = { estimateIR, irRate, defaultState, simulate, budget, taxAt, bubbleImpact, accRate, PRESETS, TAX, monthDate };
