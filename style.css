@@ -255,3 +255,20 @@ table.mini{font-size:11.5px}table.mini th,table.mini td{padding:4px 8px}
 #navBubble.open .nb-toggle{transform:rotate(135deg)}
 @media print{#navBubble{display:none!important}}
 .skin-sel{max-width:150px}
+/* Roue crantée et panneau Apparence */
+#setPanel{position:fixed;top:64px;right:14px;z-index:90;width:min(340px,calc(100vw - 28px));background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.28);padding:14px;opacity:0;transform:translateY(-8px) scale(.98);pointer-events:none;visibility:hidden;transition:opacity .22s,transform .3s cubic-bezier(.2,.8,.2,1),visibility .22s}
+#setPanel.open{opacity:1;transform:none;pointer-events:auto;visibility:visible}
+#setPanel h3{margin:0 0 10px;font-size:14px}
+#setPanel .sk{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#setPanel .sk button{display:flex;flex-direction:column;gap:6px;align-items:flex-start;text-align:left;padding:8px;border:2px solid var(--line);border-radius:12px;background:var(--surface2);color:var(--ink);cursor:pointer;font:inherit;font-size:12.5px;font-weight:600}
+#setPanel .sk button[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+#setPanel .sw{display:flex;width:100%;height:26px;border-radius:7px;overflow:hidden;border:1px solid rgba(0,0,0,.15)}
+#setPanel .sw i{flex:1}
+#setPanel .row{margin-top:10px;display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:12.5px;color:var(--muted)}
+#gearBtn{font-size:18px;line-height:1;transition:transform .5s cubic-bezier(.34,1.56,.64,1)}
+#gearBtn[aria-expanded="true"]{transform:rotate(90deg)}
+:root[data-skin="impots"] .kpi.hero{background:#1F4F96;color:#fff}
+:root[data-skin="apple"] .kpi.hero{background:linear-gradient(150deg,#0A84FF,#5E5CE6);color:#fff}
+:root[data-skin="futur"] .kpi.hero{background:linear-gradient(150deg,rgba(0,229,255,.28),rgba(255,43,214,.22));color:#fff}
+:root[data-skin="impots"] #setPanel{border-radius:0}
+:root[data-skin="apple"] #setPanel{background:rgba(255,255,255,.8);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);border-radius:22px}

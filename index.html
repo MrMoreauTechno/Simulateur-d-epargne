@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Simulateur d'épargne patrimoniale</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=010">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -18,8 +18,7 @@
     <button data-act="mode" data-m="bulle" aria-pressed="false">Bulle IA</button>
     <button data-act="mode" data-m="compare" aria-pressed="true">Comparer</button>
   </div>
-  <select id="skinSel" class="in skin-sel" data-path="skin" aria-label="Thème visuel" title="Thème visuel"></select>
-  <button class="btn icon-btn" data-act="theme" aria-label="Basculer mode clair ou sombre" title="Mode clair / sombre">◐</button>
+  <button class="btn icon-btn" id="gearBtn" aria-label="Réglages et thèmes" aria-expanded="false" title="Réglages : thèmes visuels">⚙</button>
   <button class="btn" data-act="reset">Réinitialiser</button>
 </div></header>
 
@@ -114,16 +113,16 @@
 <footer>Outil de simulation à titre informatif, ce n'est pas un conseil en investissement. Taux historiques indicatifs et arrondis. Les performances passées ne préjugent pas des résultats futurs. Les soldes et réglages sont conservés dans ce navigateur.</footer>
 
 <script src="chart.umd.js"></script>
-<script src="engine.js"></script>
-<script src="catalog.js"></script>
-<script src="ui.js"></script>
-<script src="charts.js"></script>
-<script src="extra.js"></script>
-<script src="extra2.js"></script>
-<script src="extra3.js"></script>
-<script src="extra4.js"></script>
-<script src="extra5.js"></script>
-<script src="extra6.js"></script>
-<script src="main.js"></script>
+<script src="engine.js?v=010"></script>
+<script src="catalog.js?v=010"></script>
+<script src="ui.js?v=010"></script>
+<script src="charts.js?v=010"></script>
+<script src="extra.js?v=010"></script>
+<script src="extra2.js?v=010"></script>
+<script src="extra3.js?v=010"></script>
+<script src="extra4.js?v=010"></script>
+<script src="extra5.js?v=010"></script>
+<script src="extra6.js?v=010"></script>
+<script src="main.js?v=010"></script>
 </body>
 </html>

@@ -29,7 +29,7 @@ const TIP_PATH = [
   [/\.model\.(unit|cur)$/, 'Unité et devise des montants saisis. Elles n’influencent pas le calcul, qui utilise des variations en %.'],
   [/\.model\.fin\.\d+\./, 'Chiffres annuels de l’entreprise (revenus, EBITDA, résultat net), comme sur Trade Republic ou Fortuneo. Une perte se saisit en négatif.'],
   [/\.model\.fund\./, 'Hypothèses sur l’entreprise : dividende, évolution de la valorisation, croissance attendue, marge des scénarios.'],
-  [/^skin$/, 'Change l’apparence de la page : classique, futuriste, rétro administratif, brun ou Apple. Aucun calcul ne change.'],
+  [/^gear$/, 'Change l’apparence de la page : classique, futuriste, rétro administratif, brun ou Apple. Aucun calcul ne change.'],
   [/^lineScen$/, 'Scénario appliqué aux taux de vos lignes : prudent ou central. Le favorable est masqué par défaut car trop optimiste.'],
   [/^rateCap$/, 'Plafond de croissance annuelle d’une ligne. Évite des résultats irréalistes à long terme.'],
   [/^showFav$/, 'Affiche le scénario favorable. À manier avec prudence : les montants peuvent devenir déraisonnables.'],
@@ -109,7 +109,7 @@ if (window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)')
 
 /* ---------- Onglet Explications ---------- */
 const HELP = [
-  ['themes', 'Thèmes visuels', ['Le sélecteur en haut de page change l’apparence : Classique (par défaut), Futuriste (néon sombre), Impôts (style administratif d’autrefois), Brun (tons chauds et serif) et Apple (verre dépoli, coins arrondis et bulle de navigation en bas de l’écran). Le choix est mémorisé et ne change aucun calcul.']],
+  ['themes', 'Thèmes visuels', ['La roue crantée ⚙ en haut de page ouvre le panneau Apparence, qui change l’apparence : Classique (par défaut), Futuriste (néon sombre), Impôts (style administratif d’autrefois), Brun (tons chauds et serif) et Apple (verre dépoli, coins arrondis et bulle de navigation en bas de l’écran). Le choix est mémorisé et ne change aucun calcul.']],
   ['debut', 'Pour commencer', ['Cette page simule l’évolution de votre épargne sur 1 à 20 ans. À gauche, vous réglez vos comptes, votre budget, les taux et la fiscalité. À droite, vous lisez les résultats : indicateurs, courbes, tableau, puis des outils indépendants.', 'Tout est modifiable et se met à jour immédiatement. Passez la souris sur un titre, un champ ou un bouton pour lire une courte explication. Ce sont des estimations, pas des promesses.']],
   ['comptes', 'Comptes et soldes', ['Chaque compte a un solde et un versement mensuel. Le Livret A a un plafond : au-delà, les versements sont redirigés. Le Livret Jeune peut se clôturer automatiquement à une date, avec transfert vers le Livret A ou le PEA.', 'Le bouton « + Ajouter un compte » ajoute un LDDS, un PER, un compte CASDEN, une crypto ou un support libre. Pour un PEA ou un CTO, le solde peut être la somme de vos lignes.']],
   ['budget', 'Budget, charges et imprévus', ['Vos revenus moins vos charges lissées et vos versements programmés donnent le surplus mensuel. La répartition automatique l’envoie d’abord vers la trésorerie jusqu’au seuil, puis vers le Livret A jusqu’au plafond, puis selon la clé choisie entre PEA, CTO et assurance-vie.', 'La provision pour imprévus est une réserve annuelle (1 000 € par défaut) ajoutée à vos charges. Elle est désactivée au départ : activez-la si vous voulez un budget plus prudent.']],
