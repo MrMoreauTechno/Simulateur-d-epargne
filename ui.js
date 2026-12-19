@@ -34,6 +34,7 @@ function validate(s) {
     if (a.kind === 'av') { a.ucShare = Math.min(100, Math.max(0, a.ucShare || 0)); }
     if (a.detail && !Array.isArray(a.detail)) a.detail = [];
   });
+  s.lineScen = pick(s.lineScen, ['prudent', 'central', 'favorable'], 'central');
   s.adv = Object.assign({ profile: 'equilibre', manual: false, amount: 0 }, s.adv); s.adv.profile = pick(s.adv.profile, ADV.map(p => p.k), 'equilibre');
   s.accounts.forEach((a, i) => { if (a.sumLines && Array.isArray(a.detail)) a.balance = Math.round(a.detail.reduce((t, d) => t + (+d.amount || 0), 0) * 100) / 100; });
   s.charges = (Array.isArray(s.charges) ? s.charges : d.charges).map(c => Object.assign(c, { freq: pick(c.freq, ['mois', 'an'], 'mois') }));
@@ -53,16 +54,52 @@ const sel = (label, path, val, opts) => `<label class="fld"><span>${label}</span
 const sw = (label, path, on) => `<label class="chk"><span class="sw"><input type="checkbox" data-path="${path}" ${on ? 'checked' : ''}><b></b></span>${label}</label>`;
 const info = (t) => `<span class="info" tabindex="0" role="note" aria-label="${esc(t)}">i<span class="tip">${esc(t)}</span></span>`;
 
+const mkModel = () => ({ mode: 'manual', agg: 'mean', per: 'mix', pick: 0, sources: [], fund: { r2: 0, r1: 0, r0: 0, div: 0, multi: 0, margin: 4, sector: '', gExp: '' } });
+function ensureModels() { S.accounts.forEach(a => { if (a.kind === 'pea' || a.kind === 'cto') (a.detail || []).forEach(d => { if (!d.model || typeof d.model !== 'object') d.model = mkModel(); d.model.sources = Array.isArray(d.model.sources) ? d.model.sources : []; d.model.fund = Object.assign(mkModel().fund, d.model.fund); }); }); }
+const ni = (path, label, v, step = 'any') => `<label class="fld"><span>${label}</span><input class="in" type="number" step="${step}" data-path="${path}" value="${v ?? ''}" placeholder="–"></label>`;
+function modelEditor(i, j, d) {
+  const m = d.model, P = `accounts.${i}.detail.${j}.model.`;
+  let h = `<details class="mdl" data-k="${i}-${j}"><summary>Modèle de croissance <span class="tag">${{ manual: 'manuel', hist: 'historique', fund: 'fondamentaux' }[m.mode]}</span></summary><div class="mdl-b">` +
+    sel('Origine du taux de cette ligne', P + 'mode', m.mode, [['manual', 'Taux manuel (champ ci-dessus)'], ['hist', 'Historique, une ou plusieurs sources'], ['fund', 'Fondamentaux de l’entreprise']]);
+  if (m.mode === 'hist') {
+    h += m.sources.map((s, k) => `<div class="src"><input class="in" data-path="${P}sources.${k}.n" value="${esc(s.n || '')}" placeholder="Source et date" aria-label="Source">
+      <div class="row3">${ni(`${P}sources.${k}.y5`, '5 ans %', s.y5)}${ni(`${P}sources.${k}.y10`, '10 ans %', s.y10)}${ni(`${P}sources.${k}.y20`, '20 ans %', s.y20)}</div>
+      <button class="x" data-act="delSrc" data-i="${i}" data-j="${j}" data-k="${k}" aria-label="Supprimer la source">✕</button></div>`).join('') +
+      `<button class="btn ghost" data-act="addSrc" data-i="${i}" data-j="${j}">+ Source</button>
+      <div class="row">${sel('Combiner les sources', P + 'agg', m.agg, [['mean', 'Moyenne de toutes les sources'], ['median', 'Médiane'], ['min', 'La plus prudente'], ['max', 'La plus favorable'], ['pick', 'Une seule source']])}
+      ${m.agg === 'pick' ? sel('Source retenue', P + 'pick', m.pick, m.sources.map((s, k) => [k, s.n || 'Source ' + (k + 1)])) : sel('Période', P + 'per', m.per, [['mix', 'Mélange 5, 10 et 20 ans'], ['5', '5 ans'], ['10', '10 ans'], ['20', '20 ans']])}</div>
+      ${m.agg === 'pick' ? sel('Période', P + 'per', m.per, [['mix', 'Mélange 5, 10 et 20 ans'], ['5', '5 ans'], ['10', '10 ans'], ['20', '20 ans']]) : ''}`;
+  }
+  if (m.mode === 'fund') {
+    h += `<p class="muted small" style="margin:0">Résultat net annuel de l'entreprise (en M€, négatif = perte) sur les trois derniers exercices.</p><div class="row3">${ni(P + 'fund.r2', 'N-2', m.fund.r2)}${ni(P + 'fund.r1', 'N-1', m.fund.r1)}${ni(P + 'fund.r0', 'Dernier', m.fund.r0)}</div>
+      <div class="row3">${ni(P + 'fund.div', 'Dividende %/an', m.fund.div)}${ni(P + 'fund.multi', 'Valorisation %/an', m.fund.multi)}${ni(P + 'fund.sector', 'Secteur %/an', m.fund.sector)}</div>
+      <div class="row">${ni(P + 'fund.gExp', 'Croissance du résultat attendue %/an (vide = calculée)', m.fund.gExp)}${ni(P + 'fund.margin', 'Marge des scénarios (pts)', m.fund.margin)}</div>`;
+  }
+  return h + `<div class="mres" id="mres-${i}-${j}"></div></div></details>`;
+}
+function modelSummary(d) {
+  const f = modelInfo(d), r = (v) => pc(v, 1);
+  if (!f) return '<span class="muted small">Le taux manuel de la ligne s’applique (vide = taux du compte).</span>';
+  if (f.mode === 'hist') {
+    if (f.empty) return '<span class="muted small">Ajoutez au moins une source avec un rendement.</span>';
+    const sp = [5, 10, 20].map(p => f.spread[p]).filter(v => v !== null), mx = sp.length ? Math.max(...sp) : null;
+    const rel = f.n < 2 ? '<span class="tag w">une seule source</span>' : mx > 3 ? `<span class="tag w">sources divergentes (écart ${mx.toFixed(1).replace('.', ',')} pts)</span>` : '<span class="tag">sources recoupées</span>';
+    return `${rel}<div class="small">Combinés : ${[5, 10, 20].map(p => `${p} ans ${f.per[p] === null ? '–' : r(f.per[p])}`).join(' · ')}</div><div class="small">Prudent <b>${r(f.prudent)}</b> · central <b>${r(f.central)}</b> · favorable <b>${r(f.favorable)}</b></div>`;
+  }
+  return `<div class="small">${esc(f.diag || 'Renseignez les résultats des trois derniers exercices.')}</div>${f.noAuto ? '<div class="small neg">Croissance des résultats non calculable (perte ou donnée manquante) : saisissez-la.</div>' : ''}<div class="small">Prudent <b>${r(f.prudent)}</b> · central <b>${r(f.central)}</b> · favorable <b>${r(f.favorable)}</b> (croissance ${r(f.g)} + dividende + valorisation)</div>`;
+}
+function refreshModels() { S.accounts.forEach((a, i) => (a.detail || []).forEach((d, j) => { const el = $(`#mres-${i}-${j}`); if (el && d.model) el.innerHTML = modelSummary(d); })); }
+
 function detailEditor(i, a) {
   const amt = a.kind !== 'av', key = amt ? 'amount' : 'w', P = `accounts.${i}.detail.`;
   const rows = (a.detail || []).map((d, j) => `<div class="line">
-    <div class="det"><input class="in" data-path="${P}${j}.name" value="${esc(d.name)}" aria-label="Ligne">
+    <div class="det"><input class="in" data-path="${P}${j}.name" value="${esc(d.name)}" aria-label="Ligne" ${amt ? 'list="catalog"' : ''}>
     <div class="in-suf"><input class="in" type="number" min="0" step="${amt ? 10 : 1}" data-path="${P}${j}.${key}" value="${d[key] ?? 0}" aria-label="${amt ? 'Valeur actuelle' : 'Poids'}"><i>${amt ? '€' : '%'}</i></div>
     <button class="x" data-act="delDet" data-i="${i}" data-j="${j}" aria-label="Supprimer la ligne">✕</button></div>
     ${amt ? `<div class="row3"><label class="fld"><span>Quantité</span><input class="in" type="number" min="0" step="any" data-path="${P}${j}.qty" value="${d.qty ?? ''}" placeholder="0"></label>
       <label class="fld"><span>PRU (€)</span><input class="in" type="number" min="0" step="any" data-path="${P}${j}.pru" value="${d.pru ?? ''}" placeholder="0"></label>
       <label class="fld"><span>Croissance %/an</span><input class="in" type="number" step="0.1" data-path="${P}${j}.rate" value="${d.rate ?? ''}" placeholder="auto"></label></div>
-      <label class="chk"><input type="checkbox" data-path="${P}${j}.liquid" ${d.liquid ? 'checked' : ''}> Ligne de liquidités (non touchée par la bulle)</label>` : ''}</div>`).join('');
+      <label class="chk"><input type="checkbox" data-path="${P}${j}.liquid" ${d.liquid ? 'checked' : ''}> Ligne de liquidités (non touchée par la bulle)</label>${d.model ? modelEditor(i, j, d) : ''}` : ''}</div>`).join('');
   const sum = (a.detail || []).reduce((t, d) => t + (+d.amount || 0), 0);
   return `<div class="sub">Lignes ${amt ? '(valeur actuelle, PRU, croissance)' : '(poids)'}</div>${amt ? `<p class="muted small" style="margin:0">Valeur actuelle = quantité × cours du jour. Le PRU sert à calculer vos plus-values (donc l'impôt). Croissance vide = taux du compte.</p>` : ''}${rows}<button class="btn ghost" data-act="addDet" data-i="${i}">+ Ligne</button>` +
     (amt ? sw('Solde du compte = somme des lignes', `accounts.${i}.sumLines`, a.sumLines) + `<div class="muted small">Total des lignes : <b id="sum-${i}">${eur(sum, 2)}</b></div>` : '');
@@ -83,6 +120,7 @@ function accountBody(a, i) {
     `<div class="row">${fld('Date de clôture', 'lj.date', S.lj.date, { type: 'date' })}${sel('Transfert vers', 'lj.target', S.lj.target, [['livretA', 'Livret A'], ['pea', 'PEA']])}</div>`;
   if (a.kind === 'pea') h += fld('Date d’ouverture du PEA (à renseigner)', 'tax.peaOpen', S.tax.peaOpen, { type: 'date' }) + `<div id="peaInfo" class="callout ok">${peaFiscal().html}</div><button class="btn primary" data-act="openPea">Ouvrir le visuel PEA</button>` + detailEditor(i, a);
   if (a.kind === 'cto') h += detailEditor(i, a);
+  if (a.kind === 'pea' || a.kind === 'cto') h += sel('Scénario des lignes (historique et fondamentaux)', 'lineScen', S.lineScen, [['prudent', 'Prudent'], ['central', 'Central'], ['favorable', 'Favorable']]);
   if (a.kind === 'av') h += fld('Date d’ouverture (ancienneté fiscale)', p + 'openDate', a.openDate, { type: 'date' }) +
     `<label class="fld"><span>Répartition : <b id="ucLbl">${100 - a.ucShare} % fonds en euros / ${a.ucShare} % unités de compte</b></span><input type="range" min="0" max="100" step="5" data-path="${p}ucShare" value="${a.ucShare}"></label>` +
     `<div class="muted small">Unités de compte modélisées à 60 % actions monde et 40 % obligations.</div>` + detailEditor(i, a);
@@ -98,10 +136,13 @@ function accountBody(a, i) {
 }
 
 function renderAccounts() {
-  const open = new Set($$('#accounts details[open]').map(d => d.dataset.id));
+  ensureModels();
+  const open = new Set($$('#accounts details[open]').map(d => d.dataset.id)), mopen = new Set($$('.mdl[open]').map(d => d.dataset.k));
   $('#accounts').innerHTML = S.accounts.map((a, i) => `<details class="acc" data-id="${esc(a.id)}" ${open.has(a.id) ? 'open' : ''}>
     <summary><span class="dot" style="background:${esc(a.color)}"></span>${esc(a.name)}<span class="amt" data-bal="${esc(a.id)}"></span></summary>
     <div class="acc-b">${accountBody(a, i)}</div></details>`).join('');
+  $$('.mdl').forEach(d => { if (mopen.has(d.dataset.k)) d.open = true; });
+  refreshModels();
 }
 
 function renderBudget() {
@@ -187,10 +228,16 @@ document.addEventListener('input', (e) => {
   else if (t.type === 'number' || t.type === 'range') { v = parseFloat(t.value); if (!Number.isFinite(v)) v = 0; v = Math.max(-1e9, Math.min(1e9, v)); }
   else v = String(t.value).slice(0, 80);
   if (/\.detail\.\d+\.(rate|qty|pru)$/.test(t.dataset.path) && t.value === '') v = /rate$/.test(t.dataset.path) ? null : 0;
+  if (/\.model\.sources\.\d+\.y(5|10|20)$/.test(t.dataset.path) && t.value === '') v = null;
+  if (/\.model\.(agg|per|pick|mode)$/.test(t.dataset.path) && t.tagName === 'SELECT') v = String(t.value);
   if (t.tagName === 'SELECT' && (v === 'true' || v === 'false')) v = v === 'true';
   else if (t.tagName === 'SELECT' && v !== '' && !isNaN(+v)) v = +v;
-  if (!/^(accounts\.\d+\.|charges\.\d+\.|profile\.|tax\.|income\.|bubble\.|lj\.|split\.|auto\.|rates\.|horizon|selYear|netLine|cashSeuil|adv\.)/.test(t.dataset.path)) return;
+  if (!/^(accounts\.\d+\.|charges\.\d+\.|profile\.|tax\.|income\.|bubble\.|lj\.|split\.|auto\.|rates\.|horizon|selYear|netLine|cashSeuil|adv\.|lineScen)/.test(t.dataset.path)) return;
   setPath(S, t.dataset.path, v);
+  const cm = t.dataset.path.match(/^accounts\.(\d+)\.detail\.(\d+)\.name$/);
+  if (cm) { const c = CATALOG.find(x => x.n === v), d = S.accounts[+cm[1]].detail[+cm[2]]; if (c && d.model) { if (c.seed && !d.model.sources.length) { d.model.sources = c.seed.map(s => Object.assign({}, s)); d.model.mode = 'hist'; } renderAccounts(); } }
+  if (/\.model\.(mode|agg)$/.test(t.dataset.path)) renderAccounts();
+  if (/\.model\./.test(t.dataset.path)) refreshModels();
   if (t.dataset.path === 'adv.amount') S.adv.manual = true;
   const dm = t.dataset.path.match(/^accounts\.(\d+)\.(detail\.\d+\.amount|sumLines)$/); if (dm) syncSum(+dm[1]);
   if (t.dataset.path === 'tax.peaOpen') { const pi = $('#peaInfo'); if (pi) pi.innerHTML = peaFiscal().html; }
@@ -216,6 +263,8 @@ document.addEventListener('click', (e) => {
   else if (act === 'addDet') { S.accounts[i].detail.push(S.accounts[i].kind === 'av' ? { name: 'Nouvelle ligne', w: 0 } : { name: 'Nouvelle ligne', amount: 0 }); renderAccounts(); }
   else if (act === 'delDet') { S.accounts[i].detail.splice(j, 1); renderAccounts(); syncSum(i); }
   else if (act === 'openPea' || act === 'openAdvice') { const d = $(act === 'openPea' ? '#peaView' : '#advice'); d.open = true; update(); if (d.scrollIntoView) d.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  else if (act === 'addSrc') { S.accounts[i].detail[j].model.sources.push({ n: '', y5: null, y10: null, y20: null }); renderAccounts(); }
+  else if (act === 'delSrc') { S.accounts[i].detail[j].model.sources.splice(+b.dataset.k, 1); S.accounts[i].detail[j].model.pick = 0; renderAccounts(); }
   else if (act === 'advProfile') S.adv.profile = b.dataset.p;
   else if (act === 'advAuto') S.adv.manual = false;
   else if (act === 'addCharge') { S.charges.push({ id: newId(), name: 'Nouvelle charge', amount: 0, freq: 'mois' }); renderBudget(); }

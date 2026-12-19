@@ -98,7 +98,8 @@ function update() {
 }
 
 document.addEventListener('input', (e) => { if (e.target.id === 'wdAcc' || e.target.id === 'wdAmt') renderWd(); });
-function start(data) { load(data || {}); renderAll(); update(); }
+function start(data) {
+  $('#catalog').innerHTML = CATALOG.map(c => `<option value="${esc(c.n)}">${esc(c.type)} · ${esc(c.grp)}</option>`).join(''); load(data || {}); renderAll(); update(); }
 window.claude && window.claude.hot && window.claude.hot.ready ? window.claude.hot.ready(start) : start((window.claude && window.claude.hot && window.claude.hot.data) || {});
 
 ['peaView', 'advice'].forEach(id => $('#' + id).addEventListener('toggle', () => { if (std) update(); }));

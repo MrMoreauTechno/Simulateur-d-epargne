@@ -25,7 +25,7 @@ const RISKS = { secure: 'Sécurisé', balanced: 'Équilibré', dynamic: 'Dynamiq
 
 function defaultState() {
   return {
-    v: 1, horizon: 10, mode: 'compare', view: 'annual', netLine: false, selYear: 10, cashSeuil: 1500,
+    v: 1, lineScen: 'central', horizon: 10, mode: 'compare', view: 'annual', netLine: false, selYear: 10, cashSeuil: 1500,
     income: { base: 1670, primesOn: false, primes: 280 },
     charges: [
       { id: 'c1', name: 'Participation logement', amount: 350, freq: 'mois' },
@@ -149,11 +149,56 @@ function shockOf(S, a) {
 }
 
 /* Lignes PEA / CTO : PRU, quantité, croissance propre, liquidités */
-const lnum = (x) => (x === null || x === undefined || x === '' ? null : +x);
-function lineSpec(a) {
+const lnum = (x) => (x === null || x === undefined || x === '' || isNaN(+x) ? null : +x);
+function aggVals(v, agg) {
+  if (!v.length) return null;
+  const s = [...v].sort((a, b) => a - b), n = s.length;
+  if (agg === 'median') return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
+  if (agg === 'min') return s[0];
+  if (agg === 'max') return s[n - 1];
+  return v.reduce((t, x) => t + x, 0) / n;
+}
+/* Modèle de croissance d'une ligne : historique multi-sources ou fondamentaux. Renvoie des % annuels. */
+function modelInfo(d) {
+  const m = d.model;
+  if (!m || (m.mode !== 'hist' && m.mode !== 'fund')) return null;
+  if (m.mode === 'hist') {
+    const src = Array.isArray(m.sources) ? m.sources : [], per = {}, spread = {};
+    for (const p of [5, 10, 20]) {
+      const vals = (m.agg === 'pick' ? [src[m.pick]] : src).filter(Boolean).map(s => lnum(s['y' + p])).filter(v => v !== null);
+      per[p] = aggVals(vals, m.agg === 'pick' ? 'mean' : m.agg); spread[p] = vals.length > 1 ? Math.max(...vals) - Math.min(...vals) : null;
+    }
+    const arr = [per[5], per[10], per[20]].filter(v => v !== null);
+    if (!arr.length) return { mode: 'hist', n: src.length, empty: true, per, spread };
+    const fx = m.per !== 'mix' ? per[m.per] : null, fixed = fx !== null && fx !== undefined;
+    return { mode: 'hist', n: src.length, per, spread, central: fixed ? fx : arr.reduce((t, v) => t + v, 0) / arr.length, prudent: fixed ? fx : Math.min(...arr), favorable: fixed ? fx : Math.max(...arr) };
+  }
+  const f = m.fund || {}, r2 = lnum(f.r2), r1 = lnum(f.r1), r0 = lnum(f.r0), div = lnum(f.div) || 0, multi = lnum(f.multi) || 0, margin = lnum(f.margin) ?? 4;
+  let g = lnum(f.gExp), diag = '';
+  const auto = r0 !== null && r2 !== null && r0 > 0 && r2 > 0 ? Math.max(-20, Math.min(40, (Math.pow(r0 / r2, 0.5) - 1) * 100)) : null;
+  if (r0 !== null && r2 !== null) {
+    if (r0 > 0 && r2 > 0) diag = auto >= 10 ? 'Résultats en croissance.' : auto >= 0 ? 'Résultats stables.' : 'Bénéfices en recul : à surveiller.';
+    else if (r0 > 0 && r2 <= 0) diag = 'Retour au bénéfice : redressement en cours.';
+    else if (r0 < 0 && r2 > 0) diag = 'Passage récent en perte : cyclique ou déclin ? À surveiller.';
+    else if (r0 < 0 && r1 !== null && r0 > r1 && r1 > r2) diag = 'La perte se réduit : perte de passage probable si la tendance continue.';
+    else if (r0 < 0 && r1 !== null && r0 < r1) diag = 'La perte s’aggrave : signal de déclin.';
+    else diag = 'Perte stable : situation à surveiller.';
+  }
+  if (g === null) g = auto === null ? 0 : auto;
+  const sec = lnum(f.sector), central = g + div + multi;
+  if (sec !== null) diag += central >= sec ? ` Au-dessus du secteur (${sec} %/an).` : ` En dessous du secteur (${sec} %/an).`;
+  return { mode: 'fund', central, prudent: central - margin, favorable: central + margin, diag, g, noAuto: auto === null && lnum(f.gExp) === null };
+}
+function lineGrowth(d, scen) {
+  const i = modelInfo(d);
+  if (!i) return lnum(d.rate);
+  if (i.empty || i.central === undefined) return lnum(d.rate);
+  return i[scen || 'central'];
+}
+function lineSpec(a, S) {
   if ((a.kind !== 'pea' && a.kind !== 'cto') || !Array.isArray(a.detail)) return null;
   const L = a.detail.filter(d => (+d.amount || 0) > 0);
-  return L.length && L.some(d => d.liquid || lnum(d.rate) !== null) ? L : null;
+  return L.length && L.some(d => d.liquid || lineGrowth(d, S.lineScen) !== null) ? L : null;
 }
 function pruBasis(a) {
   if ((a.kind !== 'pea' && a.kind !== 'cto') || !Array.isArray(a.detail)) return +a.balance || 0;
@@ -170,12 +215,12 @@ function simulate(S, scen) {
   const A = S.accounts.map(a => {
     const d = bub ? shockOf(S, a) : 0;
     const extra = d > 0 ? Math.pow(Math.pow(1 / (1 - d), S.bubble.recoverShare / 100), 1 / R) - 1 : 0;
-    const rate = accRate(S, a), spec = lineSpec(a), bal = +a.balance || 0;
+    const rate = accRate(S, a), spec = lineSpec(a, S), bal = +a.balance || 0;
     let lines = null, names = null;
     if (spec) {
       const tot = spec.reduce((t, l) => t + (+l.amount || 0), 0);
       names = spec.map(l => l.name);
-      lines = spec.map(l => ({ v: bal * (+l.amount || 0) / tot, liquid: !!l.liquid, rate: lnum(l.rate) !== null ? lnum(l.rate) / 100 : (l.liquid ? 0 : rate) }));
+      lines = spec.map(l => ({ v: bal * (+l.amount || 0) / tot, liquid: !!l.liquid, rate: lineGrowth(l, S.lineScen) !== null ? lineGrowth(l, S.lineScen) / 100 : (l.liquid ? 0 : rate) }));
     }
     return { a, v: bal, b: pruBasis(a), rate, open: true, drop: d, extra, lines, names };
   });
@@ -244,4 +289,4 @@ function bubbleImpact(S, std, bul) {
   return { euros, years: euros / avgGain, netEuros: std.net[N] - bul.net[N] };
 }
 
-if (typeof module !== 'undefined') module.exports = { estimateIR, irRate, defaultState, simulate, budget, taxAt, bubbleImpact, accRate, PRESETS, TAX, monthDate };
+if (typeof module !== 'undefined') module.exports = { modelInfo, lineGrowth, estimateIR, irRate, defaultState, simulate, budget, taxAt, bubbleImpact, accRate, PRESETS, TAX, monthDate };

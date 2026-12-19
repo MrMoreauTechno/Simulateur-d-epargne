@@ -26,7 +26,7 @@ function renderPea() {
   const L = (a.detail || []).filter(d => lw(d) > 0), raw = L.reduce((t, d) => t + lw(d), 0), k = a.balance / (raw || 1);
   const rate0 = accRate(S, a);
   $('#peaLines').innerHTML = `<thead><tr><th>Ligne</th><th>Valeur auj.</th><th>PRU × qté</th><th>Plus-value auj.</th><th>Croissance</th><th>Valeur ${2026 + S.selYear}</th></tr></thead><tbody>` + L.map((d, n) => {
-    const val = lw(d) * k, cost = +d.qty > 0 && +d.pru > 0 ? d.qty * d.pru : null, r = lnum(d.rate) !== null ? lnum(d.rate) / 100 : (d.liquid ? 0 : rate0);
+    const val = lw(d) * k, cost = +d.qty > 0 && +d.pru > 0 ? d.qty * d.pru : null, gl = lineGrowth(d, S.lineScen), r = gl !== null ? gl / 100 : (d.liquid ? 0 : rate0);
     const k2 = acc.names ? acc.names.indexOf(d.name) : -1, atN = k2 >= 0 ? acc.lineVals[m][k2] : v * lw(d) / raw;
     return `<tr><td>${esc(d.name)}${d.liquid ? ' <span class="tag">liquidités</span>' : ''}</td><td>${eur(val)}</td><td>${cost === null ? '–' : eur(cost)}</td><td class="${cost !== null && val - cost < 0 ? 'neg' : 'pos'}">${cost === null ? '–' : (val - cost >= 0 ? '+' : '−') + eur(Math.abs(val - cost))}</td><td>${pc(100 * r)}</td><td>${eur(atN)}</td></tr>`;
   }).join('') + '</tbody>';
