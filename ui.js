@@ -33,6 +33,7 @@ function validate(s) {
     if (!/^#[0-9a-fA-F]{6}$/.test(a.color)) a.color = '#6D7B8D';
     a.id = String(a.id).replace(/[^\w-]/g, '').slice(0, 20) || newId();
     if (a.kind === 'obl') { a.bType = pick(a.bType, ['fixe', 'etat', 'ent'], 'etat'); a.bAfter = pick(a.bAfter, ['livretA', 'cash', 'pea'], 'livretA'); a.bEnd = /^\d{4}-\d{2}-\d{2}$/.test(a.bEnd || '') ? a.bEnd : ''; a.bRate = Math.min(30, Math.max(0, +a.bRate || 0)); }
+    if (a.casden) { a.sw = a.sw === true; a.swMin = a.swMin === undefined ? 300 : Math.min(1e7, Math.max(0, +a.swMin || 0)); a.swPct = a.swPct === undefined ? 80 : Math.min(100, Math.max(0, +a.swPct || 0)); a.swOn = pick(a.swOn, ['solde', 'surplus'], 'solde'); }
     a.capV = a.capV === undefined && a.kind === 'pea' ? 150000 : Math.min(1e9, Math.max(0, +a.capV || 0));
     if (a.kind === 'av') { a.ucShare = Math.min(100, Math.max(0, a.ucShare || 0)); }
     if (a.detail && !Array.isArray(a.detail)) a.detail = [];
@@ -190,6 +191,9 @@ function accountBody(a, i) {
   if (a.kind === 'livretJ') h += sw('Clôture programmée (25 ans)', 'lj.close', S.lj.close) +
     `<div class="row">${fld('Date de clôture', 'lj.date', S.lj.date, { type: 'date' })}${sel('Transfert vers', 'lj.target', S.lj.target, [['livretA', 'Livret A'], ['pea', 'PEA']])}</div>`;
   if (a.kind === 'pea') h += fld('Plafond des versements (0 = aucun)', p + 'capV', a.capV || 0, { suf: '€', step: 1000 }) + `<p class="muted small" style="margin:0">Le plafond légal porte sur les sommes versées, pas sur la valeur : les gains ne comptent pas. Au-delà, les versements sont redirigés selon vos cases de répartition.</p>` + fld('Date d’ouverture du PEA (à renseigner)', 'tax.peaOpen', S.tax.peaOpen, { type: 'date' }) + `<div id="peaInfo" class="callout ok">${peaFiscal().html}</div><button class="btn primary" data-act="openPea">Ouvrir le visuel PEA</button>` + detailEditor(i, a);
+  if (a.casden) h += `<div class="sub">Bascule du surplus vers le compte courant</div>` + sw('Activer la bascule', p + 'sw', a.sw) +
+    `<div class="row">${sel('Se déclenche quand', p + 'swOn', a.swOn || 'solde', [['solde', 'le solde de ce compte dépasse'], ['surplus', 'le surplus mensuel dépasse']])}${fld('Seuil', p + 'swMin', a.swMin ?? 300, { suf: '€', step: 50 })}</div>` + fld('Part du surplus envoyée au compte courant', p + 'swPct', a.swPct ?? 80, { suf: '%', step: 5 }) +
+    `<p class="muted small" style="margin:0">Au-dessus du seuil, cette part du surplus va sur le compte courant (dans la limite de son plafond), le reste suit la répartition habituelle. Actif seulement avec la répartition automatique.</p>`;
   if (a.kind === 'obl') h += bondEditor(i, a);
   if (a.kind === 'cto') h += detailEditor(i, a);
   if (a.kind === 'pea' || a.kind === 'cto') h += sel('Scénario des lignes (historique et fondamentaux)', 'lineScen', S.lineScen, [['prudent', 'Prudent'], ['central', 'Central'], ...(S.showFav ? [['favorable', 'Favorable']] : [])]) + `<div class="row">${fld('Plafond de croissance d’une ligne', 'rateCap', S.rateCap, { suf: '%/an', step: 1 })}${sw('Afficher le scénario favorable', 'showFav', S.showFav)}</div><p class="muted small" style="margin:0">Le scénario favorable est masqué par défaut : sur 10 ou 20 ans, des taux très élevés donnent des montants irréalistes. Les taux de lignes sont aussi plafonnés.</p>`;

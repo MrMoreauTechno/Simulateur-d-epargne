@@ -299,6 +299,8 @@ function simulate(S, scen) {
   };
   const dispatch = (amt, full) => {
     if (amt <= 0) return;
+    const cs = full ? A.find(x => x.open && x.a.casden && x.a.sw === true) : null;
+    if (cs && (cs.a.swOn === 'surplus' ? B.surplus : cs.v) > (+cs.a.swMin || 0)) { const sh = amt * Math.min(100, Math.max(0, +cs.a.swPct || 0)) / 100; amt -= sh; toCash(sh); }
     const cash = find('cash');
     if (full) {
       if (cash) amt -= add(cash, Math.min(amt, Math.max(0, Math.min(S.cashSeuil, +S.cashMax > 0 ? +S.cashMax : Infinity) - cash.v)));
