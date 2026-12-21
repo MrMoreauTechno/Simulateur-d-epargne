@@ -38,6 +38,7 @@ function validate(s) {
     (a.detail || []).forEach(x => { x.fn = Math.min(1000, Math.max(0, Math.round(+x.fn) || 0)); x.fe = Math.min(10, Math.max(1, Math.round(+x.fe) || 2)); x.fl = /^\d{4}-\d{2}-\d{2}$/.test(x.fl || '') ? x.fl : ''; x.fy = x.fy === true; });
   });
   s.unf = Object.assign({ on: false, amount: 1000 }, s.unf); s.unf.on = s.unf.on === true; s.unf.amount = Math.min(50000, Math.max(0, +s.unf.amount || 0));
+  s.cashMax = Math.min(1e7, Math.max(0, +s.cashMax || 0)); s.cashTo = pick(s.cashTo, ['livretA', 'pea', 'cto', 'av', 'obl'], 'livretA');
   s.skin = ['classique', 'futur', 'impots', 'brun', 'apple'].includes(s.skin) ? s.skin : 'classique';
   s.showFav = s.showFav === true; s.rateCap = Math.min(40, Math.max(3, +s.rateCap || 15));
   s.lineScen = pick(s.lineScen, ['prudent', 'central', 'favorable'], 'central'); if (!s.showFav && s.lineScen === 'favorable') s.lineScen = 'central';
@@ -181,7 +182,8 @@ function bondEditor(i, a) {
 function accountBody(a, i) {
   const p = `accounts.${i}.`;
   let h = `<div class="row">${fld('Solde actuel', p + 'balance', a.balance, { step: 0.01, suf: '€', min: -1e9, ro: a.sumLines })}${fld('Versement mensuel', p + 'monthly', a.monthly, { step: 5, suf: '€/mois' })}</div>`;
-  if (a.kind === 'cash') h += fld('Seuil de sécurité', 'cashSeuil', S.cashSeuil, { suf: '€' }) + `<p class="muted small" style="margin:0">Le surplus remplit d'abord la trésorerie jusqu'à ce seuil.</p>`;
+  if (a.kind === 'cash') h += fld('Seuil de sécurité', 'cashSeuil', S.cashSeuil, { suf: '€' }) + `<p class="muted small" style="margin:0">Le surplus remplit d'abord la trésorerie jusqu'à ce seuil.</p>` +
+    fld('Plafond du compte courant (0 = aucun)', 'cashMax', S.cashMax || 0, { suf: '€', step: 100 }) + sel('Au-delà du plafond, le surplus va vers', 'cashTo', S.cashTo || 'livretA', [['livretA', 'Livret A'], ['pea', 'PEA'], ['cto', 'CTO'], ['av', 'Assurance-vie'], ['obl', 'Obligataire']]) + `<p class="muted small" style="margin:0">Le plafond s'applique aussi à la part non répartie de la clé PEA / CTO / assurance-vie. Si la destination est pleine (plafond du Livret A), le reste revient sur le compte courant.</p>`;
   if (a.cap !== undefined) h += fld('Plafond de dépôt', p + 'cap', a.cap, { suf: '€', step: 50 }) + `<p class="muted small" style="margin:0">Au-delà du plafond, les versements sont redirigés. Les intérêts capitalisés peuvent le dépasser. Mettre 0 pour ne pas plafonner.</p>`;
   if (a.kind === 'livretJ') h += sw('Clôture programmée (25 ans)', 'lj.close', S.lj.close) +
     `<div class="row">${fld('Date de clôture', 'lj.date', S.lj.date, { type: 'date' })}${sel('Transfert vers', 'lj.target', S.lj.target, [['livretA', 'Livret A'], ['pea', 'PEA']])}</div>`;
@@ -314,7 +316,7 @@ document.addEventListener('input', (e) => {
   if (/\.model\.(agg|per|pick|mode|unit|cur)$/.test(t.dataset.path) && t.tagName === 'SELECT') v = String(t.value);
   if (t.tagName === 'SELECT' && (v === 'true' || v === 'false')) v = v === 'true';
   else if (t.tagName === 'SELECT' && v !== '' && !isNaN(+v)) v = +v;
-  if (!/^(accounts\.\d+\.|charges\.\d+\.|profile\.|tax\.|income\.|bubble\.|lj\.|split\.|auto\.|rates\.|horizon|selYear|netLine|cashSeuil|adv\.|unf\.|skin|c2\.|car\.|t\.|x\.|goals\.|showFav|rateCap|lineScen)/.test(t.dataset.path)) return;
+  if (!/^(accounts\.\d+\.|charges\.\d+\.|profile\.|tax\.|income\.|bubble\.|lj\.|split\.|auto\.|rates\.|horizon|selYear|netLine|cashSeuil|cashMax|cashTo|adv\.|unf\.|skin|c2\.|car\.|t\.|x\.|goals\.|showFav|rateCap|lineScen)/.test(t.dataset.path)) return;
   setPath(S, t.dataset.path, v);
   const bm = t.dataset.path.match(/^accounts\.(\d+)\.b(Type|Rate|End|After)$/);
   if (bm) { const el = $('#bondInfo-' + bm[1]); if (el) el.innerHTML = bondInfo(S.accounts[+bm[1]]); }

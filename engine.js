@@ -25,7 +25,7 @@ const RISKS = { secure: 'Sécurisé', balanced: 'Équilibré', dynamic: 'Dynamiq
 
 function defaultState() {
   return {
-    v: 1, hist: {}, unf: { on: false, amount: 1000 }, skin: 'classique', lineScen: 'central', showFav: false, rateCap: 15, horizon: 10, mode: 'compare', view: 'annual', netLine: false, selYear: 10, cashSeuil: 1500,
+    v: 1, hist: {}, unf: { on: false, amount: 1000 }, skin: 'classique', cashMax: 0, cashTo: 'livretA', lineScen: 'central', showFav: false, rateCap: 15, horizon: 10, mode: 'compare', view: 'annual', netLine: false, selYear: 10, cashSeuil: 1500,
     income: { base: 1670, primesOn: false, primes: 280 },
     charges: [
       { id: 'c1', cat: 'logement', name: 'Participation logement', amount: 350, freq: 'mois' },
@@ -289,18 +289,25 @@ function simulate(S, scen) {
     if (x.lines) { const tot = x.lines.reduce((t, l) => t + l.v, 0), tg = x.lines.filter(l => !l.liquid); if (tot > 0 && c > 0) x.lines.forEach(l => { l.v += c * l.v / tot; }); else (tg[0] || x.lines[0]).v += c; }
   };
   const add = (x, c) => { if (x && c > 0) credit(x, c); return c > 0 && x ? c : 0; };
+  const toCash = (amt) => {
+    const cash = find('cash'); if (!cash || amt <= 0) return;
+    const mx = +S.cashMax > 0 ? +S.cashMax : Infinity, a1 = Math.min(amt, Math.max(0, mx - cash.v)); add(cash, a1);
+    let ov = amt - a1;
+    if (ov > 0) { const dst = find(S.cashTo) || find('livretA'), d = dst ? Math.min(ov, Math.max(0, (dst.a.cap || Infinity) - dst.v)) : 0; if (d > 0) { add(dst, d); ov -= d; } }
+    if (ov > 0) add(cash, ov);
+  };
   const dispatch = (amt, full) => {
     if (amt <= 0) return;
     const cash = find('cash');
     if (full) {
-      if (cash) amt -= add(cash, Math.min(amt, Math.max(0, S.cashSeuil - cash.v)));
+      if (cash) amt -= add(cash, Math.min(amt, Math.max(0, Math.min(S.cashSeuil, +S.cashMax > 0 ? +S.cashMax : Infinity) - cash.v)));
       const la = find('livretA');
       if (la && amt > 0) amt -= add(la, Math.min(amt, Math.max(0, (la.a.cap || Infinity) - la.v)));
     }
     if (amt > 0) {
       const tg = ['pea', 'cto', 'av'].map(k => [find(k), S.split[k]]).filter(t => t[0] && t[1] > 0);
       const tot = tg.reduce((s, t) => s + t[1], 0), k = tot > 100 ? 100 / tot : 1;
-      if (tot > 0) { tg.forEach(t => add(t[0], amt * t[1] * k / 100)); add(cash, amt * (1 - Math.min(100, tot) / 100)); } else add(cash, amt);
+      if (tot > 0) { tg.forEach(t => add(t[0], amt * t[1] * k / 100)); toCash(amt * (1 - Math.min(100, tot) / 100)); } else toCash(amt);
     }
   };
   for (let m = 1; m <= N; m++) {
@@ -321,7 +328,7 @@ function simulate(S, scen) {
     });
     const cash = find('cash');
     if (S.auto.on) dispatch(pool + Math.max(0, B.surplus), true);
-    else { dispatch(pool, false); if (B.surplus > 0) add(cash, B.surplus); }
+    else { dispatch(pool, false); if (B.surplus > 0) toCash(B.surplus); }
     if (B.surplus < 0 && cash) { cash.v += B.surplus; cash.b += B.surplus; }
     const lj = find('livretJ');
     if (lj && S.lj.close && monthDate(m) >= new Date(S.lj.date + 'T00:00:00Z')) {
