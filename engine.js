@@ -28,13 +28,13 @@ function defaultState() {
     v: 1, hist: {}, unf: { on: false, amount: 1000 }, skin: 'classique', lineScen: 'central', showFav: false, rateCap: 15, horizon: 10, mode: 'compare', view: 'annual', netLine: false, selYear: 10, cashSeuil: 1500,
     income: { base: 1670, primesOn: false, primes: 280 },
     charges: [
-      { id: 'c1', name: 'Participation logement', amount: 350, freq: 'mois' },
-      { id: 'c2', name: 'Essence', amount: 120, freq: 'mois' },
-      { id: 'c3', name: 'Assurance auto', amount: 60, freq: 'mois' },
-      { id: 'c4', name: 'Alimentation', amount: 250, freq: 'mois' },
-      { id: 'c5', name: 'Téléphone', amount: 20, freq: 'mois' },
-      { id: 'c6', name: 'Abonnements mensuels', amount: 30, freq: 'mois' },
-      { id: 'c7', name: 'Abonnements annuels', amount: 120, freq: 'an' }
+      { id: 'c1', cat: 'logement', name: 'Participation logement', amount: 350, freq: 'mois' },
+      { id: 'c2', cat: 'transport', name: 'Essence', amount: 120, freq: 'mois' },
+      { id: 'c3', cat: 'assurance', name: 'Assurance auto', amount: 60, freq: 'mois' },
+      { id: 'c4', cat: 'manger', name: 'Alimentation', amount: 250, freq: 'mois' },
+      { id: 'c5', cat: 'telecom', name: 'Téléphone', amount: 20, freq: 'mois' },
+      { id: 'c6', cat: 'loisirs', name: 'Abonnements mensuels', amount: 30, freq: 'mois' },
+      { id: 'c7', cat: 'loisirs', name: 'Abonnements annuels', amount: 120, freq: 'an' }
     ],
     auto: { on: true }, split: { pea: 60, cto: 20, av: 20 },
     rates: { livret: { period: '10', custom: 1.5 }, fonds: { period: '10', custom: 2 },
@@ -52,7 +52,7 @@ function defaultState() {
         sumLines: true, detail: [{ name: 'Schneider Electric', amount: 600 }, { name: 'Air Liquide', amount: 600 }, { name: 'PEA Global', amount: 1200 }, { name: 'MSCI Emerging Markets', amount: 600 }] },
       { id: 'cto', name: 'CTO (Trade Republic)', kind: 'cto', balance: 500, monthly: 50, rateClass: 'tech', risk: 'tech', env: 'CTO', taxKind: 'pfu', color: '#9B51E0',
         sumLines: true, detail: [{ name: 'NVIDIA', amount: 300 }, { name: 'Anthropic', amount: 200 }] },
-      { id: 'obl', name: 'Obligataire (Trade Republic)', kind: 'obl', balance: 0, monthly: 0, rateClass: 'oblig', risk: 'balanced', env: 'Obligataire', taxKind: 'pfu', color: '#F2994A' },
+      { id: 'obl', name: 'Obligataire (Trade Republic)', kind: 'obl', balance: 0, monthly: 0, rateClass: 'oblig', risk: 'balanced', env: 'Obligataire', taxKind: 'pfu', color: '#F2994A', bType: 'etat', bRate: 0, bEnd: '', bAfter: 'livretA' },
       { id: 'av', name: 'Assurance-vie (Horizeo 2)', kind: 'av', balance: 500, monthly: 50, ucShare: 60, openDate: '2026-07-30', risk: 'balanced', env: 'Assurance-vie', taxKind: 'av', color: '#D6477F',
         detail: [{ name: 'Vega Euro Rendement', w: 34 }, { name: 'Ostrum Global Minvol', w: 33 }, { name: 'Allocation Pilotée Équilibre', w: 33 }] },
       { id: 'casden', name: 'Compte sur Livret CASDEN', kind: 'autre', balance: 0, monthly: 0, rateClass: 'custom', customRate: 0.75, risk: 'secure', env: 'Livrets', taxKind: 'pfu', casden: true, color: '#E2B93B' }
@@ -110,6 +110,7 @@ function accRate(S, a) {
     const uc = (+a.ucShare || 0) / 100;
     return (1 - uc) * classRate(S, 'fonds') + uc * (0.6 * classRate(S, 'monde') + 0.4 * classRate(S, 'oblig'));
   }
+  if (a.kind === 'obl' && +a.bRate > 0) return +a.bRate / 100;
   if (a.rateClass === 'custom') return (+a.customRate || 0) / 100;
   return classRate(S, a.rateClass);
 }
@@ -327,6 +328,11 @@ function simulate(S, scen) {
       const tgt = find(S.lj.target === 'pea' ? 'pea' : 'livretA') || cash;
       const ljv = lj.v; credit(tgt, ljv); lj.v = 0; lj.b = 0; lj.open = false;
     }
+    A.forEach(x => {
+      if (x.a.kind !== 'obl' || !x.open || !/^\d{4}-\d{2}-\d{2}$/.test(x.a.bEnd || '') || monthDate(m) < new Date(x.a.bEnd + 'T00:00:00Z')) return;
+      const tg = find(x.a.bAfter === 'pea' ? 'pea' : x.a.bAfter === 'cash' ? 'cash' : 'livretA') || cash, net = x.v - taxAt(S, x.a, x.v, x.b, m);
+      if (tg && tg !== x) { credit(tg, net); x.v = 0; x.b = 0; x.open = false; }
+    });
     A.forEach((x, i) => {
       res.accs[i].vals.push(x.v); res.accs[i].basis.push(x.b); res.accs[i].tax.push(taxAt(S, x.a, x.v, x.b, m));
       if (x.lines) res.accs[i].lineVals.push(x.lines.map(l => l.v));

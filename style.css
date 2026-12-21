@@ -129,6 +129,8 @@ th{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04
 th:first-child{background:var(--surface2)}
 tr.shock td{background:var(--surface2);background:color-mix(in srgb,var(--bad) 9%,var(--surface))}
 .charge{display:grid;grid-template-columns:1fr 84px 74px 26px;gap:6px;align-items:center}
+.charge .in[data-path$=".cat"]{grid-column:1 / 4;font-size:12px}
+.cats .crow{display:grid;grid-template-columns:150px 1fr 90px;gap:8px;align-items:center;font-size:12.5px;margin:3px 0}
 .sumrow{display:flex;justify-content:space-between;gap:8px;font-size:13px}
 .sumrow.big{font-weight:800;font-size:15px;border-top:1px dashed var(--line);padding-top:8px}
 footer{max-width:1480px;margin:0 auto;padding:6px 16px 36px;color:var(--muted);font-size:12px}

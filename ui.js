@@ -10,6 +10,7 @@ const KEY = 'patri-sim-v1';
 const COLORS = ['#14B8A6', '#E2B93B', '#6D7B8D', '#C2410C', '#4F46E5', '#84CC16'];
 let S = defaultState();
 
+const CATS = { logement: ['Logement', true], manger: ['Alimentation (manger)', true], transport: ['Transport', true], sante: ['Santé', true], assurance: ['Assurances', true], telecom: ['Téléphone et internet', true], enfants: ['Enfants et éducation', true], loisirs: ['Loisirs et abonnements', false], sorties: ['Sorties et restaurants', false], divertissement: ['Divertissement et jeux', false], vetements: ['Vêtements et shopping', false], voyages: ['Vacances et voyages', false], autre: ['Autre', false] };
 function setPath(o, p, v) { const k = p.split('.'), l = k.pop(); k.reduce((x, kk) => x[kk], o)[l] = v; }
 /* Assainit tout l'état (stockage local modifié à la main, saisies) : textes bornés, nombres finis, listes connues. */
 function sanitize(o, key) {
@@ -31,6 +32,7 @@ function validate(s) {
     a.risk = pick(a.risk, Object.keys(RISKS), 'balanced'); a.kind = pick(a.kind, ['cash', 'livretA', 'livretJ', 'pea', 'cto', 'obl', 'av', 'autre'], 'autre');
     if (!/^#[0-9a-fA-F]{6}$/.test(a.color)) a.color = '#6D7B8D';
     a.id = String(a.id).replace(/[^\w-]/g, '').slice(0, 20) || newId();
+    if (a.kind === 'obl') { a.bType = pick(a.bType, ['fixe', 'etat', 'ent'], 'etat'); a.bAfter = pick(a.bAfter, ['livretA', 'cash', 'pea'], 'livretA'); a.bEnd = /^\d{4}-\d{2}-\d{2}$/.test(a.bEnd || '') ? a.bEnd : ''; a.bRate = Math.min(30, Math.max(0, +a.bRate || 0)); }
     if (a.kind === 'av') { a.ucShare = Math.min(100, Math.max(0, a.ucShare || 0)); }
     if (a.detail && !Array.isArray(a.detail)) a.detail = [];
     (a.detail || []).forEach(x => { x.fn = Math.min(1000, Math.max(0, Math.round(+x.fn) || 0)); x.fe = Math.min(10, Math.max(1, Math.round(+x.fe) || 2)); x.fl = /^\d{4}-\d{2}-\d{2}$/.test(x.fl || '') ? x.fl : ''; x.fy = x.fy === true; });
@@ -42,7 +44,7 @@ function validate(s) {
   if (!s.hist || typeof s.hist !== 'object' || Array.isArray(s.hist)) s.hist = {};
   s.adv = Object.assign({ profile: 'equilibre', manual: false, amount: 0 }, s.adv); s.adv.profile = pick(s.adv.profile, ADV.map(p => p.k), 'equilibre');
   s.accounts.forEach((a, i) => { if (a.sumLines && Array.isArray(a.detail)) a.balance = Math.round(a.detail.reduce((t, d) => t + (+d.amount || 0), 0) * 100) / 100; });
-  s.charges = (Array.isArray(s.charges) ? s.charges : d.charges).map(c => Object.assign(c, { freq: pick(c.freq, ['mois', 'an'], 'mois') }));
+  s.charges = (Array.isArray(s.charges) ? s.charges : d.charges).map(c => Object.assign(c, { freq: pick(c.freq, ['mois', 'an'], 'mois'), cat: pick(c.cat, Object.keys(CATS), 'autre') }));
 }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
@@ -151,6 +153,31 @@ function syncSum(i) {
   else { const b = $(`[data-path="accounts.${i}.balance"]`); if (b) b.readOnly = false; }
 }
 
+const BTYPES = { fixe: 'Taux fixe', etat: 'État (OAT, Bund…)', ent: 'Entreprise (corporate)' };
+const BHINT = {
+  fixe: 'Coupon connu à l’avance et identique jusqu’à l’échéance : vous savez ce que vous toucherez si vous gardez le titre jusqu’au bout.',
+  etat: 'Émetteur : un État. Risque de défaut faible pour les grands États de la zone euro, rendement en général plus bas. Le prix baisse si les taux montent.',
+  ent: 'Émetteur : une entreprise. Rendement plus élevé mais risque de défaut réel : ne pas tout concentrer sur un seul émetteur, vérifier sa notation.'
+};
+function bondInfo(a) {
+  const r = accRate(S, a), end = /^\d{4}-\d{2}-\d{2}$/.test(a.bEnd || '') ? new Date(a.bEnd + 'T00:00:00Z') : null;
+  let h = `<div class="muted small">${esc(BHINT[a.bType] || BHINT.fixe)}</div>`;
+  h += `<div class="muted small">Taux utilisé : <b>${pc(r * 100, 2)}</b> ${+a.bRate > 0 ? '(votre saisie)' : '(taux de référence « Obligations » des hypothèses)'}.</div>`;
+  if (end) {
+    const y = (end - Date.UTC(2026, 11, 31)) / (365.25 * 864e5);
+    if (y <= 0) h += '<div class="muted small">Cette date est déjà passée ou imminente : le capital est rendu dès le premier mois.</div>';
+    else if (+a.balance > 0) { const g = a.balance * (Math.pow(1 + r, y) - 1), tx = a.taxKind === 'none' ? 0 : g * (_ir.ir + TAX.PS); h += `<div class="muted small">À l’échéance (dans ${pc(y, 1).replace(' %', '')} an(s)), sans versement : environ <b>${eur(a.balance + g)}</b> bruts, <b>${eur(a.balance + g - tx)}</b> après impôts estimés.</div>`; }
+  } else h += '<div class="muted small">Sans date de fin, le titre est conservé pendant toute la simulation.</div>';
+  return h;
+}
+function bondEditor(i, a) {
+  const p = `accounts.${i}.`;
+  return `<div class="sub">Caractéristiques de l’obligation</div>
+  <div class="row">${sel('Type', p + 'bType', a.bType, Object.entries(BTYPES))}${fld('Taux annuel (coupon / rendement)', p + 'bRate', a.bRate || 0, { step: 0.05, suf: '%' })}</div>
+  <div class="row">${fld('Date de fin (échéance)', p + 'bEnd', a.bEnd || '', { type: 'date' })}${sel('Capital rendu vers', p + 'bAfter', a.bAfter, [['livretA', 'Livret A'], ['cash', 'Trésorerie'], ['pea', 'PEA']])}</div>
+  <p class="muted small" style="margin:0">Taux à 0 : le taux de référence « Obligations » est utilisé. À l’échéance, les gains sont imposés (flat tax ou barème) et le reste est reversé sur le compte choisi.</p>
+  <div id="bondInfo-${i}">${bondInfo(a)}</div>`;
+}
 function accountBody(a, i) {
   const p = `accounts.${i}.`;
   let h = `<div class="row">${fld('Solde actuel', p + 'balance', a.balance, { step: 0.01, suf: '€', min: -1e9, ro: a.sumLines })}${fld('Versement mensuel', p + 'monthly', a.monthly, { step: 5, suf: '€/mois' })}</div>`;
@@ -159,6 +186,7 @@ function accountBody(a, i) {
   if (a.kind === 'livretJ') h += sw('Clôture programmée (25 ans)', 'lj.close', S.lj.close) +
     `<div class="row">${fld('Date de clôture', 'lj.date', S.lj.date, { type: 'date' })}${sel('Transfert vers', 'lj.target', S.lj.target, [['livretA', 'Livret A'], ['pea', 'PEA']])}</div>`;
   if (a.kind === 'pea') h += fld('Date d’ouverture du PEA (à renseigner)', 'tax.peaOpen', S.tax.peaOpen, { type: 'date' }) + `<div id="peaInfo" class="callout ok">${peaFiscal().html}</div><button class="btn primary" data-act="openPea">Ouvrir le visuel PEA</button>` + detailEditor(i, a);
+  if (a.kind === 'obl') h += bondEditor(i, a);
   if (a.kind === 'cto') h += detailEditor(i, a);
   if (a.kind === 'pea' || a.kind === 'cto') h += sel('Scénario des lignes (historique et fondamentaux)', 'lineScen', S.lineScen, [['prudent', 'Prudent'], ['central', 'Central'], ...(S.showFav ? [['favorable', 'Favorable']] : [])]) + `<div class="row">${fld('Plafond de croissance d’une ligne', 'rateCap', S.rateCap, { suf: '%/an', step: 1 })}${sw('Afficher le scénario favorable', 'showFav', S.showFav)}</div><p class="muted small" style="margin:0">Le scénario favorable est masqué par défaut : sur 10 ou 20 ans, des taux très élevés donnent des montants irréalistes. Les taux de lignes sont aussi plafonnés.</p>`;
   if (a.kind === 'av') h += fld('Date d’ouverture (ancienneté fiscale)', p + 'openDate', a.openDate, { type: 'date' }) +
@@ -194,9 +222,10 @@ function renderBudget() {
     <div class="sub">Charges fixes et abonnements (lissés au mois)</div>
     ${S.charges.map((c, i) => `<div class="charge"><input class="in" data-path="charges.${i}.name" value="${esc(c.name)}" aria-label="Libellé">
       <input class="in" type="number" min="0" step="5" data-path="charges.${i}.amount" value="${c.amount}" aria-label="Montant">
+      <select class="in" data-path="charges.${i}.cat" aria-label="Type de dépense">${Object.entries(CATS).map(([k, v]) => `<option value="${k}" ${c.cat === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>
       <select class="in" data-path="charges.${i}.freq" aria-label="Fréquence"><option value="mois" ${c.freq === 'mois' ? 'selected' : ''}>/ mois</option><option value="an" ${c.freq === 'an' ? 'selected' : ''}>/ an</option></select>
       <button class="x" data-act="delCharge" data-i="${i}" aria-label="Supprimer">✕</button></div>`).join('')}
-    <button class="btn ghost" data-act="addCharge">+ Ajouter une charge</button>
+    <button class="btn ghost" data-act="addCharge">+ Ajouter une charge</button><div id="chargeCats"></div>
     <p class="muted small" style="margin:0">Charges pré-remplies à titre d'exemple : adaptez-les à votre situation.</p>
     <div class="sub">Imprévus de l'année</div>${sw('Prévoir une provision pour imprévus (réparation, santé, impôt…)', 'unf.on', S.unf.on)}
     <div class="row">${fld('Montant annuel', 'unf.amount', S.unf.amount, { suf: '€/an', step: 100 })}${sel('Repère', 'unf.preset', [1000, 2000, 3600].includes(+S.unf.amount) ? S.unf.amount : '', [['', 'Personnalisé'], [1000, 'Base retenue : 1 000 €'], [2000, 'Moyenne d’enquête : 2 000 €'], [3600, 'Année difficile : 3 600 €']])}</div>
@@ -254,12 +283,13 @@ function renderBubble() {
     `<p class="muted small" style="margin:0">L'assurance-vie subit la baisse du PEA au prorata de ses unités de compte.</p>`;
 }
 
-function renderAll() { renderAccounts(); renderBudget(); renderRates(); renderTax(); renderBubble(); syncRates(); if (typeof renderXForms === 'function') renderXForms(); if (typeof renderGoalForms === 'function') renderGoalForms(); if (typeof renderTForms === 'function') renderTForms(); }
+function renderAll() { renderAccounts(); renderBudget(); renderRates(); renderTax(); renderBubble(); syncRates(); if (typeof renderXForms === 'function') renderXForms(); if (typeof renderC2Forms === 'function') renderC2Forms(); if (typeof renderGoalForms === 'function') renderGoalForms(); if (typeof renderTForms === 'function') renderTForms(); }
 
 function newId() { return 'x' + Math.random().toString(36).slice(2, 7); }
 const TPL = {
   ldds: { name: 'LDDS', cap: 12000, rateClass: 'livret', risk: 'secure', env: 'Livrets', taxKind: 'none' },
   per: { name: 'PER (approx. flat tax)', rateClass: 'monde', risk: 'dynamic', env: 'PER', taxKind: 'pfu' },
+  obligation: { name: 'Obligation (nouvelle ligne)', kind: 'obl', rateClass: 'oblig', risk: 'balanced', env: 'Obligataire', taxKind: 'pfu', bType: 'fixe', bRate: 0, bEnd: '', bAfter: 'livretA' },
   casden: { name: 'Compte sur Livret CASDEN', rateClass: 'custom', customRate: 0.75, risk: 'secure', env: 'Livrets', taxKind: 'pfu', casden: true },
   casdends: { name: 'Dépôt Solidarité CASDEN', rateClass: 'custom', customRate: 0, risk: 'secure', env: 'Livrets', taxKind: 'pfu', casden: true },
   crypto: { name: 'Crypto', rateClass: 'tech', risk: 'tech', env: 'Crypto', taxKind: 'pfu' },
@@ -279,8 +309,10 @@ document.addEventListener('input', (e) => {
   if (/\.model\.(agg|per|pick|mode|unit|cur)$/.test(t.dataset.path) && t.tagName === 'SELECT') v = String(t.value);
   if (t.tagName === 'SELECT' && (v === 'true' || v === 'false')) v = v === 'true';
   else if (t.tagName === 'SELECT' && v !== '' && !isNaN(+v)) v = +v;
-  if (!/^(accounts\.\d+\.|charges\.\d+\.|profile\.|tax\.|income\.|bubble\.|lj\.|split\.|auto\.|rates\.|horizon|selYear|netLine|cashSeuil|adv\.|unf\.|skin|t\.|x\.|goals\.|showFav|rateCap|lineScen)/.test(t.dataset.path)) return;
+  if (!/^(accounts\.\d+\.|charges\.\d+\.|profile\.|tax\.|income\.|bubble\.|lj\.|split\.|auto\.|rates\.|horizon|selYear|netLine|cashSeuil|adv\.|unf\.|skin|c2\.|t\.|x\.|goals\.|showFav|rateCap|lineScen)/.test(t.dataset.path)) return;
   setPath(S, t.dataset.path, v);
+  const bm = t.dataset.path.match(/^accounts\.(\d+)\.b(Type|Rate|End|After)$/);
+  if (bm) { const el = $('#bondInfo-' + bm[1]); if (el) el.innerHTML = bondInfo(S.accounts[+bm[1]]); }
   const cm = t.dataset.path.match(/^accounts\.(\d+)\.detail\.(\d+)\.name$/);
   if (cm && /^air liquide$/i.test(v)) { const d0 = S.accounts[+cm[1]].detail[+cm[2]]; if (!d0.fn) { d0.fn = 10; d0.fl = '2026-06-10'; d0.fe = 2; renderAccounts(); } }
   if (cm) { const c = CATALOG.find(x => x.n === v), d = S.accounts[+cm[1]].detail[+cm[2]]; if (c && d.model) { if (c.seed && !d.model.sources.length) { d.model.sources = c.seed.map(s => Object.assign({}, s)); d.model.mode = 'hist'; } renderAccounts(); } }
@@ -337,7 +369,7 @@ document.addEventListener('click', (e) => {
   else if (act === 'delFin') { S.accounts[i].detail[j].model.fin.splice(+b.dataset.k, 1); renderAccounts(); }
   else if (act === 'advProfile') S.adv.profile = b.dataset.p;
   else if (act === 'advAuto') S.adv.manual = false;
-  else if (act === 'addCharge') { S.charges.push({ id: newId(), name: 'Nouvelle charge', amount: 0, freq: 'mois' }); renderBudget(); }
+  else if (act === 'addCharge') { S.charges.push({ id: newId(), name: 'Nouvelle charge', cat: 'autre', amount: 0, freq: 'mois' }); renderBudget(); }
   else if (act === 'delCharge') { S.charges.splice(i, 1); renderBudget(); }
   else if (act === 'delAcc') { S.accounts.splice(i, 1); renderAccounts(); }
   else if (act === 'addAcc') {
