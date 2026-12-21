@@ -305,9 +305,10 @@ function simulate(S, scen) {
       if (la && amt > 0) amt -= add(la, Math.min(amt, Math.max(0, (la.a.cap || Infinity) - la.v)));
     }
     if (amt > 0) {
-      const tg = ['pea', 'cto', 'av'].map(k => [find(k), S.split[k]]).filter(t => t[0] && t[1] > 0);
-      const tot = tg.reduce((s, t) => s + t[1], 0), k = tot > 100 ? 100 / tot : 1;
-      if (tot > 0) { tg.forEach(t => add(t[0], amt * t[1] * k / 100)); toCash(amt * (1 - Math.min(100, tot) / 100)); } else toCash(amt);
+      const seen = new Set(), tg = Object.entries(S.split || {}).map(([k, w]) => [A.find(x => x.open && x.a.id === k) || find(k), +w]).filter(t => t[0] && t[1] > 0 && t[0].a.kind !== 'cash' && !seen.has(t[0]) && seen.add(t[0]));
+      const tot = tg.reduce((s, t) => s + t[1], 0), k = tot > 100 ? 100 / tot : 1; let back = 0;
+      tg.forEach(t => { const sh = amt * t[1] * k / 100, room = t[0].a.cap ? Math.max(0, t[0].a.cap - t[0].v) : Infinity, put = Math.min(sh, room); add(t[0], put); back += sh - put; });
+      toCash(amt * (1 - Math.min(100, tot) / 100) + back);
     }
   };
   for (let m = 1; m <= N; m++) {

@@ -39,6 +39,7 @@ function validate(s) {
   });
   s.unf = Object.assign({ on: false, amount: 1000 }, s.unf); s.unf.on = s.unf.on === true; s.unf.amount = Math.min(50000, Math.max(0, +s.unf.amount || 0));
   s.cashMax = Math.min(1e7, Math.max(0, +s.cashMax || 0)); s.cashTo = pick(s.cashTo, ['livretA', 'pea', 'cto', 'av', 'obl'], 'livretA');
+  { const ids = s.accounts.filter(a => a.kind !== 'cash').map(a => a.id), sp = {}; if (s.split && typeof s.split === 'object' && !Array.isArray(s.split)) for (const k of Object.keys(s.split)) if (ids.includes(k)) sp[k] = Math.min(100, Math.max(0, +s.split[k] || 0)); s.split = sp; }
   s.skin = ['classique', 'futur', 'impots', 'brun', 'apple'].includes(s.skin) ? s.skin : 'classique';
   s.showFav = s.showFav === true; s.rateCap = Math.min(40, Math.max(3, +s.rateCap || 15));
   s.lineScen = pick(s.lineScen, ['prudent', 'central', 'favorable'], 'central'); if (!s.showFav && s.lineScen === 'favorable') s.lineScen = 'central';
@@ -218,7 +219,7 @@ function renderAccounts() {
 }
 
 function splitRest() {
-  const el = $('#splitRest'); if (!el) return; const t = ['pea', 'cto', 'av'].reduce((s, k) => s + (+S.split[k] || 0), 0);
+  const el = $('#splitRest'); if (!el) return; const t = Object.keys(S.split).filter(k => S.accounts.some(a => a.id === k)).reduce((s, k) => s + (+S.split[k] || 0), 0);
   el.textContent = t < 100 ? `Total ${Math.round(t)} % : les ${Math.round(100 - t)} % restants vont sur le compte courant, au-dessus du seuil.` : t > 100 ? `Total ${Math.round(t)} % : ramené à 100 %.` : 'Total 100 %.';
 }
 function renderBudget() {
@@ -238,7 +239,9 @@ function renderBudget() {
     <p class="muted small" style="margin:0">Repères : une enquête de 2016 donnait environ 2 000 € d'imprévus par an et par personne concernée, et une autre a mesuré 3 624 € en 2020, année de crise. Ces chiffres sont anciens et très variables : ajustez-les. La provision est ajoutée à vos charges lissées, donc elle réduit le surplus à répartir.</p>`;
   $('#autoBox').innerHTML = `${sw('Répartition automatique du surplus', 'auto.on', S.auto.on)}
     <p class="muted small" style="margin:0">Ordre : trésorerie jusqu'au seuil, Livret A jusqu'au plafond, puis le reste selon la clé ci-dessous. Si le total est inférieur à 100 %, la part restante va sur le compte courant, au-dessus du seuil de sécurité.</p>
-    <div class="row" style="grid-template-columns:repeat(3,1fr)">${['pea', 'cto', 'av'].map(k => fld(k === 'av' ? 'Assurance-vie' : k.toUpperCase(), 'split.' + k, S.split[k], { suf: '%', step: 5 })).join('')}</div><div class="muted small" id="splitRest"></div>`;
+    <div class="splits">${Object.keys(S.split).filter(k => S.accounts.some(a => a.id === k)).map(k => { const a = S.accounts.find(x => x.id === k); return `<div class="srow">${fld(esc(a.name.replace(/ \(.*\)/, '')), 'split.' + k, S.split[k], { suf: '%', step: 5 })}<button class="x" data-act="delSplit" data-k="${esc(k)}" aria-label="Retirer cette case">✕</button></div>`; }).join('')}</div>
+    <div class="row" style="grid-template-columns:1fr auto;align-items:end"><label class="fld"><span>Ajouter une case (type de compte ou solde)</span><select class="in" id="splitAdd">${S.accounts.filter(a => a.kind !== 'cash' && !(a.id in S.split)).map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('')}</select></label><button class="btn" data-act="addSplit">+ Ajouter</button></div>
+<div class="muted small" id="splitRest"></div>`;
   splitRest();
 }
 
@@ -379,11 +382,13 @@ document.addEventListener('click', (e) => {
   else if (act === 'advAuto') S.adv.manual = false;
   else if (act === 'addCharge') { S.charges.push({ id: newId(), name: 'Nouvelle charge', cat: 'autre', amount: 0, freq: 'mois' }); renderBudget(); }
   else if (act === 'delCharge') { S.charges.splice(i, 1); renderBudget(); }
-  else if (act === 'delAcc') { S.accounts.splice(i, 1); renderAccounts(); }
+  else if (act === 'delAcc') { S.accounts.splice(i, 1); renderAccounts(); renderBudget(); }
+  else if (act === 'addSplit') { const k = ($('#splitAdd') || {}).value; if (k && S.accounts.some(a => a.id === k && a.kind !== 'cash') && !(k in S.split)) { S.split[k] = 10; renderBudget(); } }
+  else if (act === 'delSplit') { delete S.split[b.dataset.k]; renderBudget(); }
   else if (act === 'addAcc') {
     const t = TPL[$('#tplSel').value];
     S.accounts.push(Object.assign({ id: newId(), kind: 'autre', balance: 0, monthly: 0, customRate: 3, color: COLORS[S.accounts.length % COLORS.length] }, t));
-    renderAccounts(); $('#accounts').lastElementChild.open = true;
+    renderAccounts(); renderBudget(); $('#accounts').lastElementChild.open = true;
   } else if (act === 'autoAlloc') { S.auto.on = true; renderBudget(); }
   else if (act === 'reset') {
     if (b.dataset.armed) { S = defaultState(); renderAll(); syncHeader(); b.removeAttribute('data-armed'); b.textContent = 'Réinitialiser'; }
