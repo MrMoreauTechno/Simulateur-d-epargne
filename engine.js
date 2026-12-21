@@ -117,11 +117,19 @@ function accRate(S, a) {
 function monthDate(m) { return new Date(Date.UTC(2026, 12 + m, 0)); } // dernier jour du mois m (m=0 : 31/12/2026)
 function yearsBetween(d0, d1) { return (d1 - new Date(d0 + 'T00:00:00Z')) / (365.25 * 864e5); }
 
-function budget(S) {
+const ymOf = (m) => monthDate(m || 0).toISOString().slice(0, 7);
+const chargeOn = (c, ym) => (!c.from || c.from <= ym) && (!c.to || ym <= c.to);
+/* Budget du mois m (sans m : aujourd'hui, hors dépenses uniques). Les charges peuvent avoir un début et une fin. */
+function budget(S, m) {
+  const ym = ymOf(m), withOnce = m !== undefined;
   const income = (+S.income.base || 0) + (S.income.primesOn && !STATUTS[S.profile.status].noPrimes ? +S.income.primes || 0 : 0);
-  const charges = S.charges.reduce((t, c) => t + (c.freq === 'an' ? (+c.amount || 0) / 12 : +c.amount || 0), 0);
+  let charges = 0, once = 0;
+  S.charges.forEach(c => {
+    if (!chargeOn(c, ym)) return; const a = +c.amount || 0;
+    if (c.freq === 'once') { if (withOnce && c.from === ym) once += a; } else charges += c.freq === 'an' ? a / 12 : a;
+  });
   const manual = S.accounts.reduce((t, a) => t + (+a.monthly || 0), 0), unf = S.unf && S.unf.on ? Math.max(0, +S.unf.amount || 0) / 12 : 0;
-  return { income, fixed: charges, unf, charges: charges + unf, manual, free: income - charges - unf, surplus: income - charges - unf - manual };
+  return { income, fixed: charges, unf, charges: charges + unf, once, manual, free: income - charges - unf, surplus: income - charges - unf - manual };
 }
 
 function taxAt(S, a, v, b, m) {
@@ -268,7 +276,7 @@ function pruBasis(a) {
 
 function simulate(S, scen) {
   _ir = irRate(S);
-  const N = S.horizon * 12, B = budget(S), bub = scen === 'bulle' && S.bubble.year <= S.horizon;
+  const N = S.horizon * 12; let B = budget(S); const bub = scen === 'bulle' && S.bubble.year <= S.horizon;
   const shockM = S.bubble.year * 12, R = Math.max(1, S.bubble.recoveryYears * 12);
   const A = S.accounts.map(a => {
     const d = bub ? shockOf(S, a) : 0;
@@ -314,7 +322,17 @@ function simulate(S, scen) {
       toCash(amt * (1 - Math.min(100, tot) / 100) + back);
     }
   };
+  const RK = ['cash', 'livretA', 'livretJ', 'autre', 'obl', 'av', 'cto', 'pea'];
+  const draw = (amt) => {
+    let left = amt;
+    A.filter(x => x.open).sort((p, q) => RK.indexOf(p.a.kind) - RK.indexOf(q.a.kind)).forEach(x => {
+      if (left <= 0 || x.v <= 0) return; const t = Math.min(left, x.v), f = t / x.v;
+      x.v -= t; x.b *= 1 - f; if (x.lines) x.lines.forEach(l => { l.v *= 1 - f; }); left -= t;
+    });
+    if (left > 0) { const c = find('cash'); if (c) { c.v -= left; c.b -= left; } }
+  };
   for (let m = 1; m <= N; m++) {
+    B = budget(S, m);
     const rec = bub && m > shockM && m <= shockM + R;
     A.forEach(x => {
       if (!x.open) return;
@@ -333,7 +351,7 @@ function simulate(S, scen) {
     const cash = find('cash');
     if (S.auto.on) dispatch(pool + Math.max(0, B.surplus), true);
     else { dispatch(pool, false); if (B.surplus > 0) toCash(B.surplus); }
-    if (B.surplus < 0 && cash) { cash.v += B.surplus; cash.b += B.surplus; }
+    { const need = Math.max(0, -B.surplus) + (B.once || 0); if (need > 0) draw(need); }
     const lj = find('livretJ');
     if (lj && S.lj.close && monthDate(m) >= new Date(S.lj.date + 'T00:00:00Z')) {
       const tgt = find(S.lj.target === 'pea' ? 'pea' : 'livretA') || cash;

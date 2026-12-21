@@ -147,7 +147,7 @@ function renderPlans() {
 /* Dépenses par type */
 const chargeMonthly = (c) => (c.freq === 'an' ? (+c.amount || 0) / 12 : +c.amount || 0);
 function catTotals() {
-  const t = {}; S.charges.forEach(c => { const k = CATS[c.cat] ? c.cat : 'autre'; t[k] = (t[k] || 0) + chargeMonthly(c); });
+  const t = {}, ym = ymOf(0); S.charges.forEach(c => { if (c.freq === 'once' || !chargeOn(c, ym)) return; const k = CATS[c.cat] ? c.cat : 'autre'; t[k] = (t[k] || 0) + chargeMonthly(c); });
   const unf = S.unf && S.unf.on ? Math.max(0, +S.unf.amount || 0) / 12 : 0; if (unf) t.imprevus = unf; return t;
 }
 function renderChargeCats() {

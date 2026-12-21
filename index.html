@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Simulateur d'épargne patrimoniale</title>
-<link rel="stylesheet" href="style.css?v=013">
+<link rel="stylesheet" href="style.css?v=014">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -36,15 +36,16 @@
       <div id="autoBox" style="display:flex;flex-direction:column;gap:8px"></div>
       <button class="btn primary" data-act="autoAlloc">Répartir automatiquement le surplus</button>
       <button class="btn" data-act="openAdvice">Proposition de gestion</button></div></details>
-  <details class="card"><summary><span class="ico">3</span>Taux et historique</summary><div class="card-b"><div id="rates" style="display:flex;flex-direction:column;gap:10px"></div></div></details>
-  <details class="card"><summary><span class="ico">4</span>Scénario bulle IA</summary><div class="card-b"><div id="bubbleIn" style="display:flex;flex-direction:column;gap:10px"></div></div></details>
+  <details class="card" id="cRates"><summary><span class="ico">3</span>Taux et historique</summary><div class="card-b"><div id="rates" style="display:flex;flex-direction:column;gap:10px"></div></div></details>
+  <details class="card" id="cBubble"><summary><span class="ico">4</span>Scénario bulle IA</summary><div class="card-b"><div id="bubbleIn" style="display:flex;flex-direction:column;gap:10px"></div></div></details>
   <details class="card"><summary><span class="ico">5</span>Fiscalité française</summary><div class="card-b"><div id="taxIn" style="display:flex;flex-direction:column;gap:10px"></div></div></details>
 </aside>
 
 <main class="main">
   <section aria-label="Synthèse" style="display:flex;flex-direction:column;gap:12px">
     <div class="ctl" style="flex-wrap:wrap"><label for="selYear">Année consultée</label><input id="selYear" type="range" min="1" max="20" step="1" data-path="selYear" style="width:min(260px,60vw)"><output id="selYearOut" class="num" for="selYear" style="font-weight:700"></output></div>
-    <div id="kpis" class="kpis"></div>
+    <section class="card easy-only" id="plain"><div class="card-h"><h2>Votre situation en clair</h2></div><div class="card-b" id="plainO"></div></section>
+  <div id="kpis" class="kpis"></div>
     <div id="bubbleOut" class="callout" hidden></div>
   </section>
 
@@ -71,7 +72,7 @@
       <div class="grid2"><div><div class="sub" style="text-align:center">Évolution du PEA</div><div class="chart-box sm" style="padding:0"><canvas id="cPea" role="img" aria-label="Évolution du PEA"></canvas></div></div>
       <div><div class="sub" style="text-align:center">Répartition par ligne</div><div class="chart-box sm" style="padding:0"><canvas id="cPeaDonut" role="img" aria-label="Lignes du PEA"></canvas></div></div></div></div></details>
 
-  <section class="card"><div class="card-h"><h2>Tableau année par année</h2><button class="btn" data-act="csv">Copier en CSV</button></div>
+  <section class="card" id="yearTable"><div class="card-h"><h2>Tableau année par année</h2><button class="btn" data-act="csv">Copier en CSV</button></div>
     <div class="tbl-w"><table id="tbl"></table></div></section>
 
   <section class="card" id="monthly"><div class="card-h"><h2 id="monthlyT">Évolution mois par mois</h2><span><button class="btn" data-act="yrPrev" aria-label="Année précédente">←</button> <button class="btn" data-act="yrNext" aria-label="Année suivante">→</button></span></div>
@@ -106,6 +107,8 @@
   <details class="card" id="xCas"><summary><span class="ico">C</span>CASDEN : points et taux d'emprunt réduit<span class="tag">indépendant</span></summary>
     <div class="card-b"><div id="xCasF" style="display:flex;flex-direction:column;gap:10px"></div><div id="xCasO"></div><div class="chart-box sm" style="padding:0"><canvas id="cXCas" role="img" aria-label="Points CASDEN"></canvas></div></div></details>
 
+  <details class="card" id="house"><summary><span class="ico">🏠</span>Déménager ou acheter : loyer, crédit, taxes<span class="tag">indépendant</span></summary>
+    <div class="card-b"><p class="muted small" style="margin:0">Crée dans votre budget les charges qui démarrent à la date choisie : loyer ou crédit immobilier, taxe foncière, assurances, entretien, apport. Calculé à l’ouverture.</p><div id="houseF" style="display:flex;flex-direction:column;gap:10px"></div><div id="houseO"></div></div></details>
   <details class="card" id="xCar"><summary><span class="ico">🚗</span>Voiture : comptant, crédit ou LOA, avec prime CEE<span class="tag">indépendant</span></summary>
     <div class="card-b"><p class="muted small" style="margin:0">Compare l’achat comptant, le crédit et la LOA ou LLD, avec la prime CEE des véhicules électriques. Ne modifie rien d’autre. Calculé à l’ouverture.</p><div id="carF" style="display:flex;flex-direction:column;gap:10px"></div><div id="carO"></div></div></details>
   <details class="card" id="c2"><summary><span class="ico">⚖️</span>Comparatif : plusieurs façons d’épargner<span class="tag">indépendant</span></summary>
@@ -119,18 +122,19 @@
 <footer>Outil de simulation à titre informatif, ce n'est pas un conseil en investissement. Taux historiques indicatifs et arrondis. Les performances passées ne préjugent pas des résultats futurs. Les soldes et réglages sont conservés dans ce navigateur.</footer>
 
 <script src="chart.umd.js"></script>
-<script src="engine.js?v=013"></script>
-<script src="catalog.js?v=013"></script>
-<script src="ui.js?v=013"></script>
-<script src="charts.js?v=013"></script>
-<script src="extra.js?v=013"></script>
-<script src="extra2.js?v=013"></script>
-<script src="extra3.js?v=013"></script>
-<script src="extra4.js?v=013"></script>
-<script src="extra5.js?v=013"></script>
-<script src="extra6.js?v=013"></script>
-<script src="extra7.js?v=013"></script>
-<script src="extra8.js?v=013"></script>
-<script src="main.js?v=013"></script>
+<script src="engine.js?v=014"></script>
+<script src="catalog.js?v=014"></script>
+<script src="ui.js?v=014"></script>
+<script src="charts.js?v=014"></script>
+<script src="extra.js?v=014"></script>
+<script src="extra2.js?v=014"></script>
+<script src="extra3.js?v=014"></script>
+<script src="extra4.js?v=014"></script>
+<script src="extra5.js?v=014"></script>
+<script src="extra6.js?v=014"></script>
+<script src="extra7.js?v=014"></script>
+<script src="extra8.js?v=014"></script>
+<script src="extra9.js?v=014"></script>
+<script src="main.js?v=014"></script>
 </body>
 </html>

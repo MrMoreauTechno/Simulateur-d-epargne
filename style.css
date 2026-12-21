@@ -276,3 +276,17 @@ table.mini{font-size:11.5px}table.mini th,table.mini td{padding:4px 8px}
 :root[data-skin="apple"] #setPanel{background:rgba(255,255,255,.8);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);border-radius:22px}
 
 .splits{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}.srow{display:grid;grid-template-columns:1fr 28px;gap:4px;align-items:end}
+.cdates{grid-column:1 / -1;display:flex;gap:10px;font-size:11.5px;color:var(--muted)}.cdates label{display:flex;align-items:center;gap:6px;flex:1}.cdates .in{padding:4px 6px;font-size:12px;min-width:0;flex:1}
+
+/* Mode facile */
+.easy-only{display:none}
+html[data-easy="1"] .easy-only{display:block}
+html[data-easy="1"] body{font-size:17.5px;line-height:1.65}
+html[data-easy="1"] .small,html[data-easy="1"] .muted.small{font-size:15px}
+html[data-easy="1"] .btn,html[data-easy="1"] .in,html[data-easy="1"] select.in{min-height:48px;font-size:16.5px}
+html[data-easy="1"] .kpi strong{font-size:28px!important}
+html[data-easy="1"] summary{padding-top:18px;padding-bottom:18px;font-size:18px}
+html[data-easy="1"] .card{border-width:2px}
+html[data-easy="1"] .mdl,html[data-easy="1"] .hist,html[data-easy="1"] .info,html[data-easy="1"] .tag,html[data-easy="1"] #cRates,html[data-easy="1"] #cBubble,html[data-easy="1"] #yearTable,html[data-easy="1"] #monthly,html[data-easy="1"] #peaView,html[data-easy="1"] #xInc,html[data-easy="1"] #xImm,html[data-easy="1"] #xCas,html[data-easy="1"] #phases .tbl-w thead{display:none}
+html[data-easy="1"] .chart-box{min-height:340px}
+.plain p{margin:0 0 12px;font-size:1.08em}.plain b{color:var(--accent)}

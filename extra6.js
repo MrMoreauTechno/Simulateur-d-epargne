@@ -3,6 +3,7 @@ const SKINS = [['classique', 'Classique'], ['futur', 'Futuriste'], ['impots', 'I
 function applySkin() {
   const k = SKINS.some(s => s[0] === S.skin) ? S.skin : 'classique', r = document.documentElement;
   if (k === 'classique') r.removeAttribute('data-skin'); else r.setAttribute('data-skin', k);
+  const ec = $('#easyChk'); if (ec) ec.checked = S.easy === true;
   $$('#setPanel [data-skin-pick]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.skinPick === k)));
   const nb = $('#navBubble'); if (nb && k !== 'apple') nb.classList.remove('open');
 }
@@ -10,7 +11,7 @@ function buildSkinUi() {
   if (!$('#setPanel')) {
     const SW = { classique: ['#EDF1F4', '#FFFFFF', '#1E6FD1'], futur: ['#05070F', '#0E1730', '#00E5FF'], impots: ['#E9EDF3', '#FFFFFF', '#1F4F96'], brun: ['#E9DECB', '#FBF5EA', '#8A5A2B'], apple: ['#F2F2F7', '#FFFFFF', '#0A84FF'] };
     const p = document.createElement('div'); p.id = 'setPanel'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Apparence');
-    p.innerHTML = '<h3>Apparence</h3><div class="sk">' + SKINS.map(([v, l]) => `<button type="button" data-skin-pick="${v}" aria-pressed="false"><span class="sw">${SW[v].map(c => `<i style="background:${c}"></i>`).join('')}</span>${l}</button>`).join('') + '</div><div class="row"><span>Mode clair / sombre</span><button class="btn" data-act="theme" type="button">◐ Basculer</button></div>';
+    p.innerHTML = '<h3>Apparence</h3><div class="sk">' + SKINS.map(([v, l]) => `<button type="button" data-skin-pick="${v}" aria-pressed="false"><span class="sw">${SW[v].map(c => `<i style="background:${c}"></i>`).join('')}</span>${l}</button>`).join('') + '</div><label class="chk" style="margin-top:10px"><span class="sw"><input type="checkbox" data-path="easy" id="easyChk"><b></b></span><span><b>Mode facile</b><br><span class="muted small">Texte plus grand, moins de détails, résumé en clair en haut de page.</span></span></label><div class="row"><span>Mode clair / sombre</span><button class="btn" data-act="theme" type="button">◐ Basculer</button></div>';
     document.body.appendChild(p);
   }
   if ($('#navBubble')) return;

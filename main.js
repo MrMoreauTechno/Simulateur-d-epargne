@@ -94,8 +94,8 @@ function update() {
   setRateCap(S.rateCap);
   std = simulate(S, 'std'); bul = S.mode === 'std' ? null : simulate(S, 'bulle');
   cur = S.mode === 'bulle' ? bul : std;
-  applySkin(); renderIrBox(); syncHeader(); renderKpis(); renderBudgetSum(); renderTable(); renderWd();
-  ensureHist(); refreshHist(); renderPea(); renderHistPea(); renderAdvice(); renderXAll(); renderExtra3(); renderTAll(); renderExtra7(); if (typeof renderCar === 'function') renderCar();
+  applySkin(); if (typeof applyEasy === 'function') applyEasy(); renderIrBox(); syncHeader(); renderKpis(); renderBudgetSum(); renderTable(); renderWd();
+  ensureHist(); refreshHist(); renderPea(); renderHistPea(); renderAdvice(); renderXAll(); renderExtra3(); renderTAll(); renderExtra7(); if (typeof renderExtra9 === 'function') renderExtra9(); if (typeof renderCar === 'function') renderCar();
   drawLine(std, bul, cur); drawBars(cur); drawDonuts(cur);
   $('#subtitle').textContent = `Horizon ${S.horizon} an${S.horizon > 1 ? 's' : ''} · ${S.mode === 'std' ? 'scénario standard' : S.mode === 'bulle' ? 'éclatement bulle IA' : 'standard et bulle IA'}`;
 }

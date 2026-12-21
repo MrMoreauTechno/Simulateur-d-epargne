@@ -42,13 +42,14 @@ function validate(s) {
   s.unf = Object.assign({ on: false, amount: 1000 }, s.unf); s.unf.on = s.unf.on === true; s.unf.amount = Math.min(50000, Math.max(0, +s.unf.amount || 0));
   s.cashMax = Math.min(1e7, Math.max(0, +s.cashMax || 0)); s.cashTo = pick(s.cashTo, ['livretA', 'pea', 'cto', 'av', 'obl'], 'livretA');
   { const ids = s.accounts.filter(a => a.kind !== 'cash').map(a => a.id), sp = {}; if (s.split && typeof s.split === 'object' && !Array.isArray(s.split)) for (const k of Object.keys(s.split)) if (ids.includes(k)) sp[k] = Math.min(100, Math.max(0, +s.split[k] || 0)); s.split = sp; }
+  s.easy = s.easy === true;
   s.skin = ['classique', 'futur', 'impots', 'brun', 'apple'].includes(s.skin) ? s.skin : 'classique';
   s.showFav = s.showFav === true; s.rateCap = Math.min(40, Math.max(3, +s.rateCap || 15));
   s.lineScen = pick(s.lineScen, ['prudent', 'central', 'favorable'], 'central'); if (!s.showFav && s.lineScen === 'favorable') s.lineScen = 'central';
   if (!s.hist || typeof s.hist !== 'object' || Array.isArray(s.hist)) s.hist = {};
   s.adv = Object.assign({ profile: 'equilibre', manual: false, amount: 0 }, s.adv); s.adv.profile = pick(s.adv.profile, ADV.map(p => p.k), 'equilibre');
   s.accounts.forEach((a, i) => { if (a.sumLines && Array.isArray(a.detail)) a.balance = Math.round(a.detail.reduce((t, d) => t + (+d.amount || 0), 0) * 100) / 100; });
-  s.charges = (Array.isArray(s.charges) ? s.charges : d.charges).map(c => Object.assign(c, { freq: pick(c.freq, ['mois', 'an'], 'mois'), cat: pick(c.cat, Object.keys(CATS), 'autre') }));
+  s.charges = (Array.isArray(s.charges) ? s.charges : d.charges).map(c => Object.assign(c, { freq: pick(c.freq, ['mois', 'an', 'once'], 'mois'), from: /^\d{4}-\d{2}$/.test(c.from || '') ? c.from : '', to: /^\d{4}-\d{2}$/.test(c.to || '') ? c.to : '', src: c.src === 'house' ? 'house' : '', cat: pick(c.cat, Object.keys(CATS), 'autre') }));
 }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
@@ -235,9 +236,10 @@ function renderBudget() {
     ${S.charges.map((c, i) => `<div class="charge"><input class="in" data-path="charges.${i}.name" value="${esc(c.name)}" aria-label="Libellé">
       <input class="in" type="number" min="0" step="5" data-path="charges.${i}.amount" value="${c.amount}" aria-label="Montant">
       <select class="in" data-path="charges.${i}.cat" aria-label="Type de dépense">${Object.entries(CATS).map(([k, v]) => `<option value="${k}" ${c.cat === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>
-      <select class="in" data-path="charges.${i}.freq" aria-label="Fréquence"><option value="mois" ${c.freq === 'mois' ? 'selected' : ''}>/ mois</option><option value="an" ${c.freq === 'an' ? 'selected' : ''}>/ an</option></select>
-      <button class="x" data-act="delCharge" data-i="${i}" aria-label="Supprimer">✕</button></div>`).join('')}
-    <button class="btn ghost" data-act="addCharge">+ Ajouter une charge</button><div id="chargeCats"></div>
+      <select class="in" data-path="charges.${i}.freq" aria-label="Fréquence"><option value="mois" ${c.freq === 'mois' ? 'selected' : ''}>/ mois</option><option value="an" ${c.freq === 'an' ? 'selected' : ''}>/ an</option><option value="once" ${c.freq === 'once' ? 'selected' : ''}>unique</option></select>
+      <button class="x" data-act="delCharge" data-i="${i}" aria-label="Supprimer">✕</button>
+      <div class="cdates"><label>${c.freq === 'once' ? 'Date' : 'Début'}<input class="in" type="month" data-path="charges.${i}.from" value="${esc(c.from || '')}" aria-label="Début"></label>${c.freq === 'once' ? '' : `<label>Fin<input class="in" type="month" data-path="charges.${i}.to" value="${esc(c.to || '')}" aria-label="Fin"></label>`}</div></div>`).join('')}
+    <button class="btn ghost" data-act="addCharge">+ Ajouter une charge</button><div id="phases"></div><div id="chargeCats"></div>
     <p class="muted small" style="margin:0">Charges pré-remplies à titre d'exemple : adaptez-les à votre situation.</p>
     <div class="sub">Imprévus de l'année</div>${sw('Prévoir une provision pour imprévus (réparation, santé, impôt…)', 'unf.on', S.unf.on)}
     <div class="row">${fld('Montant annuel', 'unf.amount', S.unf.amount, { suf: '€/an', step: 100 })}${sel('Repère', 'unf.preset', [1000, 2000, 3600].includes(+S.unf.amount) ? S.unf.amount : '', [['', 'Personnalisé'], [1000, 'Base retenue : 1 000 €'], [2000, 'Moyenne d’enquête : 2 000 €'], [3600, 'Année difficile : 3 600 €']])}</div>
@@ -298,7 +300,7 @@ function renderBubble() {
     `<p class="muted small" style="margin:0">L'assurance-vie subit la baisse du PEA au prorata de ses unités de compte.</p>`;
 }
 
-function renderAll() { renderAccounts(); renderBudget(); renderRates(); renderTax(); renderBubble(); syncRates(); if (typeof renderXForms === 'function') renderXForms(); if (typeof renderC2Forms === 'function') renderC2Forms(); if (typeof renderCarForms === 'function') renderCarForms(); if (typeof renderGoalForms === 'function') renderGoalForms(); if (typeof renderTForms === 'function') renderTForms(); }
+function renderAll() { renderAccounts(); renderBudget(); renderRates(); renderTax(); renderBubble(); syncRates(); if (typeof renderXForms === 'function') renderXForms(); if (typeof renderC2Forms === 'function') renderC2Forms(); if (typeof renderCarForms === 'function') renderCarForms(); if (typeof renderHouseForms === 'function') renderHouseForms(); if (typeof renderGoalForms === 'function') renderGoalForms(); if (typeof renderTForms === 'function') renderTForms(); }
 
 function newId() { return 'x' + Math.random().toString(36).slice(2, 7); }
 const TPL = {
@@ -324,7 +326,7 @@ document.addEventListener('input', (e) => {
   if (/\.model\.(agg|per|pick|mode|unit|cur)$/.test(t.dataset.path) && t.tagName === 'SELECT') v = String(t.value);
   if (t.tagName === 'SELECT' && (v === 'true' || v === 'false')) v = v === 'true';
   else if (t.tagName === 'SELECT' && v !== '' && !isNaN(+v)) v = +v;
-  if (!/^(accounts\.\d+\.|charges\.\d+\.|profile\.|tax\.|income\.|bubble\.|lj\.|split\.|auto\.|rates\.|horizon|selYear|netLine|cashSeuil|cashMax|cashTo|adv\.|unf\.|skin|c2\.|car\.|t\.|x\.|goals\.|showFav|rateCap|lineScen)/.test(t.dataset.path)) return;
+  if (!/^(accounts\.\d+\.|charges\.\d+\.|profile\.|tax\.|income\.|bubble\.|lj\.|split\.|auto\.|rates\.|horizon|selYear|netLine|cashSeuil|cashMax|cashTo|adv\.|unf\.|skin|easy|house\.|c2\.|car\.|t\.|x\.|goals\.|showFav|rateCap|lineScen)/.test(t.dataset.path)) return;
   setPath(S, t.dataset.path, v);
   const bm = t.dataset.path.match(/^accounts\.(\d+)\.b(Type|Rate|End|After)$/);
   if (bm) { const el = $('#bondInfo-' + bm[1]); if (el) el.innerHTML = bondInfo(S.accounts[+bm[1]]); }
@@ -335,7 +337,9 @@ document.addEventListener('input', (e) => {
   if (t.dataset.path === 'unf.preset') { if (v !== '' && +v > 0) { S.unf.amount = +v; renderBudget(); } }
   if (t.dataset.path === 'showFav') { if (!S.showFav && S.lineScen === 'favorable') S.lineScen = 'central'; renderAccounts(); }
   if (/\.model\.(mode|agg)$/.test(t.dataset.path)) renderAccounts();
+  if (t.dataset.path === 'house.kind') renderHouseForms();
   if (/^split\./.test(t.dataset.path)) splitRest();
+  if (/^charges\.\d+\.freq$/.test(t.dataset.path)) renderBudget();
   if (/\.model\./.test(t.dataset.path)) refreshModels();
   const lm = t.dataset.path.match(/^accounts\.(\d+)\.detail\.(\d+)\.(qty|price|pru|gain|amount)$/);
   if (lm) {
@@ -385,7 +389,7 @@ document.addEventListener('click', (e) => {
   else if (act === 'delFin') { S.accounts[i].detail[j].model.fin.splice(+b.dataset.k, 1); renderAccounts(); }
   else if (act === 'advProfile') S.adv.profile = b.dataset.p;
   else if (act === 'advAuto') S.adv.manual = false;
-  else if (act === 'addCharge') { S.charges.push({ id: newId(), name: 'Nouvelle charge', cat: 'autre', amount: 0, freq: 'mois' }); renderBudget(); }
+  else if (act === 'addCharge') { S.charges.push({ id: newId(), name: 'Nouvelle charge', cat: 'autre', amount: 0, freq: 'mois', from: '', to: '' }); renderBudget(); }
   else if (act === 'delCharge') { S.charges.splice(i, 1); renderBudget(); }
   else if (act === 'delAcc') { S.accounts.splice(i, 1); renderAccounts(); renderBudget(); }
   else if (act === 'addSplit') { const k = ($('#splitAdd') || {}).value; if (k && S.accounts.some(a => a.id === k && a.kind !== 'cash') && !(k in S.split)) { S.split[k] = 10; renderBudget(); } }
