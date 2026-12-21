@@ -1,12 +1,13 @@
 /* Voiture : achat comptant, crédit ou LOA / LLD, prime CEE (coup de pouce véhicules électriques). Indépendant, calculé à l'ouverture. */
 const CEE = { prec: [24031, 35270, 42357, 49455, 56580, 7116], mod: [29253, 42933, 51564, 60208, 68877, 8663], base: { prec: 5700, mod: 4700, autre: 3500 } };
 const ceeLimit = (t, n) => (n <= 5 ? t[n - 1] : t[4] + (n - 5) * t[5]);
+const nextMay = () => { const d = new Date(); return (d.getMonth() < 4 ? d.getFullYear() : d.getFullYear() + 1) + '-05'; };
 const CARDEF = () => ({ price: 40000, ev: true, ceeOn: true, persons: 1, rfr: Math.round((+S.income.base || 0) * 12 * 0.9) || 20000, battEu: false, batt: 1200, ceeOver: 0,
-  n: 48, apport: 8000, crRate: 3.9, loaFirst: 8000, loaRate: 3, loaOption: 18000, loaRent: 0, km: 15000, resPct: 45, fuelOn: false, fuel: 150 });
+  start: nextMay(), buy: false, n: 48, apport: 8000, crRate: 3.9, loaFirst: 8000, loaRate: 3, loaOption: 18000, loaRent: 0, km: 15000, resPct: 45, fuelOn: false, fuel: 150 });
 function CAR() {
   const d = CARDEF(); if (!S.car || typeof S.car !== 'object' || Array.isArray(S.car)) S.car = {}; const c = S.car;
   for (const k of Object.keys(d)) if (c[k] === undefined) c[k] = d[k];
-  ['ev', 'ceeOn', 'battEu', 'fuelOn'].forEach(k => { c[k] = c[k] === true; });
+  ['ev', 'ceeOn', 'battEu', 'fuelOn', 'buy'].forEach(k => { c[k] = c[k] === true; }); c.start = /^\d{4}-\d{2}$/.test(c.start || '') ? c.start : nextMay();
   c.price = nn(c.price, 0, 1e7); c.persons = Math.round(nn(c.persons, 1, 12)); c.rfr = nn(c.rfr, 0, 1e7); c.batt = nn(c.batt, 0, 2000); c.ceeOver = nn(c.ceeOver, 0, 50000);
   c.n = Math.round(nn(c.n, 6, 120)); c.apport = nn(c.apport, 0, 1e7); c.crRate = nn(c.crRate, 0, 25); c.loaFirst = nn(c.loaFirst, 0, 1e7); c.loaRate = nn(c.loaRate, 0, 25);
   c.loaOption = nn(c.loaOption, 0, 1e7); c.loaRent = nn(c.loaRent, 0, 1e5); c.km = nn(c.km, 0, 100000); c.resPct = nn(c.resPct, 0, 100); c.fuel = nn(c.fuel, 0, 5000);
@@ -60,7 +61,11 @@ function renderCarForms() {
   <div class="row">${fld('Personnes dans le foyer', 'car.persons', c.persons, { step: 1, min: 1 })}${fld('Revenu fiscal de référence', 'car.rfr', c.rfr, { suf: '€', step: 500 })}</div>
   <div class="row">${sw('Batterie fabriquée en Europe (surprime)', 'car.battEu', c.battEu)}${c.battEu ? fld('Surprime (1 200 à 2 000 €)', 'car.batt', c.batt, { suf: '€', step: 100 }) : ''}</div>
   ${fld('Prime proposée par votre fournisseur (0 = barème)', 'car.ceeOver', c.ceeOver, { suf: '€', step: 100 })}
-  <div class="callout" id="ceeBox">${ceeText(c, P)}</div>`;
+  <div class="callout" id="ceeBox">${ceeText(c, P)}</div>
+  <div class="sub">Ajouter une offre à mon budget</div>
+  <div class="row">${fld('À partir du mois de', 'car.start', c.start, { type: 'month' })}${sw('Je rachète la voiture à la fin (LOA)', 'car.buy', c.buy)}</div>
+  <div class="chips"><button class="btn primary" data-act="carAdd" data-k="loa">Ajouter la LOA / LLD</button><button class="btn primary" data-act="carAdd" data-k="cred">Ajouter le crédit</button><button class="btn primary" data-act="carAdd" data-k="cash">Ajouter le comptant</button><button class="btn" data-act="carAdd" data-k="del">Retirer</button></div>
+  <p class="muted small" style="margin:0">Crée des charges datées dans la carte Revenus, charges et budget (premier loyer ou apport en dépense unique, mensualités, option d’achat, économie de carburant si cochée). Les valeurs viennent des champs ci-dessus.</p>`;
 }
 function ceeText(c, P) {
   return `Barème indicatif 2026 : <b>${CATN[P.cat]}</b> (plafonds pour ${c.persons} personne${c.persons > 1 ? 's' : ''} : précarité ${eur(P.lp)}, modeste ${eur(P.lm)}, votre revenu fiscal de référence : ${eur(c.rfr)}). Prime de base <b>${eur(P.base)}</b>${c.battEu ? `, plus surprime ${eur(P.sur)}` : ''}${c.ceeOver > 0 ? `, remplacée par l’offre de votre fournisseur : ${eur(c.ceeOver)}` : ''}. ${c.ev ? (c.ceeOn ? `Prime retenue : <b>${eur(P.prime)}</b>.` : 'Prime désactivée.') : 'Prime sans objet : véhicule non électrique.'}
@@ -96,3 +101,15 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act="carpre"]'); if (!b || !CARPRE[b.dataset.k]) return;
   const o = S.car || {}; S.car = Object.assign(CARDEF(), { persons: o.persons, rfr: o.rfr, battEu: o.battEu, batt: o.batt, resPct: o.resPct }, CARPRE[b.dataset.k]); CAR(); save(); renderCarForms(); renderCar();
 });
+
+function carAdd(kind) {
+  const c = CAR(), k = carCalc(c), s = c.start; S.charges = S.charges.filter(x => x.src !== 'car'); if (kind === 'del') { save(); renderBudget(); update(); return; }
+  const add = (name, amount, freq, from, to) => { if (Math.abs(amount) > 0.005) S.charges.push({ id: newId(), cat: 'transport', name, amount: Math.round(amount * 100) / 100, freq, from, to: to || '', src: 'car' }); };
+  const n = c.n, A = k.list.find(x => x.name === 'Comptant'), C = k.list.find(x => x.name === 'Crédit'), L = k.list.find(x => x.name.startsWith('LOA') || x.name.startsWith('LLD'));
+  if (kind === 'cash') add('Voiture, achat comptant', A.first, 'once', s);
+  if (kind === 'cred') { add('Voiture, apport', C.first, 'once', s); add('Voiture, mensualité du crédit', C.rent, 'mois', addMonths(s, 1), addMonths(s, n)); }
+  if (kind === 'loa') { add('Voiture, premier loyer majoré', L.first, 'once', s); add('Voiture, loyer', L.rent, 'mois', addMonths(s, 1), addMonths(s, n - 1)); if (c.buy && c.loaOption > 0) add('Voiture, option d’achat', c.loaOption, 'once', addMonths(s, n)); }
+  if (c.fuelOn) add('Économie de carburant', -c.fuel, 'mois', s, addMonths(s, n - 1));
+  save(); renderBudget(); update();
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-act="carAdd"]'); if (b) carAdd(b.dataset.k); });

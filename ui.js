@@ -49,7 +49,7 @@ function validate(s) {
   if (!s.hist || typeof s.hist !== 'object' || Array.isArray(s.hist)) s.hist = {};
   s.adv = Object.assign({ profile: 'equilibre', manual: false, amount: 0 }, s.adv); s.adv.profile = pick(s.adv.profile, ADV.map(p => p.k), 'equilibre');
   s.accounts.forEach((a, i) => { if (a.sumLines && Array.isArray(a.detail)) a.balance = Math.round(a.detail.reduce((t, d) => t + (+d.amount || 0), 0) * 100) / 100; });
-  s.charges = (Array.isArray(s.charges) ? s.charges : d.charges).map(c => Object.assign(c, { freq: pick(c.freq, ['mois', 'an', 'once'], 'mois'), from: /^\d{4}-\d{2}$/.test(c.from || '') ? c.from : '', to: /^\d{4}-\d{2}$/.test(c.to || '') ? c.to : '', src: c.src === 'house' ? 'house' : '', cat: pick(c.cat, Object.keys(CATS), 'autre') }));
+  s.charges = (Array.isArray(s.charges) ? s.charges : d.charges).map(c => Object.assign(c, { freq: pick(c.freq, ['mois', 'an', 'once'], 'mois'), from: /^\d{4}-\d{2}$/.test(c.from || '') ? c.from : '', to: /^\d{4}-\d{2}$/.test(c.to || '') ? c.to : '', src: c.src === 'house' || c.src === 'car' ? c.src : '', cat: pick(c.cat, Object.keys(CATS), 'autre') }));
 }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
