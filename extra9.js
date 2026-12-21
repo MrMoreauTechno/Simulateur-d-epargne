@@ -52,9 +52,9 @@ function renderHouse() {
 function renderPhases() {
   const box = $('#phases'); if (!box || typeof std === 'undefined' || !std) return; const N = std.N, rows = []; let prev = null;
   for (let m = 0; m <= N; m++) { const b = budget(S, m), key = Math.round(b.charges * 100); if (prev === null || key !== prev) { rows.push({ m, b }); prev = key; } }
-  const ones = []; for (let m = 1; m <= N; m++) { const b = budget(S, m); if (b.once > 0) ones.push({ m, v: b.once }); }
+  const ones = []; for (let m = 1; m <= N; m++) { const b = budget(S, m); if (b.once !== 0) ones.push({ m, v: b.once }); }
   if (rows.length <= 1 && !ones.length) { box.innerHTML = ''; return; }
-  box.innerHTML = `<div class="sub">Votre budget dans le temps</div><div class="tbl-w"><table class="mini"><thead><tr><th>À partir de</th><th>Charges</th><th>Surplus</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td>${i === 0 ? 'Aujourd’hui' : esc(ymLabel(ymOf(r.m)))}</td><td>${eur(r.b.charges)}</td><td class="${r.b.surplus >= 0 ? 'pos' : 'neg'}">${eur(r.b.surplus)}</td></tr>`).join('')}</tbody></table></div>${ones.length ? `<p class="muted small" style="margin:6px 0 0">Dépenses uniques prélevées sur l’épargne : ${ones.map(o => `${eur(o.v)} en ${esc(ymLabel(ymOf(o.m)))}`).join(', ')}.</p>` : ''}`;
+  box.innerHTML = `<div class="sub">Votre budget dans le temps</div><div class="tbl-w"><table class="mini"><thead><tr><th>À partir de</th><th>Charges</th><th>Surplus</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td>${i === 0 ? 'Aujourd’hui' : esc(ymLabel(ymOf(r.m)))}</td><td>${eur(r.b.charges)}</td><td class="${r.b.surplus >= 0 ? 'pos' : 'neg'}">${eur(r.b.surplus)}</td></tr>`).join('')}</tbody></table></div>${ones.length ? `<p class="muted small" style="margin:6px 0 0">Mouvements uniques : ${ones.map(o => `${o.v > 0 ? 'dépense de ' + eur(o.v) + ' prélevée sur l’épargne' : 'rentrée de ' + eur(-o.v)} en ${esc(ymLabel(ymOf(o.m)))}`).join(', ')}.</p>` : ''}`;
 }
 /* Mode facile */
 function applyEasy() { const r = document.documentElement; if (S.easy === true) r.setAttribute('data-easy', '1'); else r.removeAttribute('data-easy'); }

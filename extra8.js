@@ -3,17 +3,18 @@ const CEE = { prec: [24031, 35270, 42357, 49455, 56580, 7116], mod: [29253, 4293
 const ceeLimit = (t, n) => (n <= 5 ? t[n - 1] : t[4] + (n - 5) * t[5]);
 const nextMay = () => { const d = new Date(); return (d.getMonth() < 4 ? d.getFullYear() : d.getFullYear() + 1) + '-05'; };
 const CARDEF = () => ({ price: 40000, ev: true, ceeOn: true, persons: 1, rfr: Math.round((+S.income.base || 0) * 12 * 0.9) || 20000, battEu: false, batt: 1200, ceeOver: 0,
-  start: nextMay(), buy: false, n: 48, apport: 8000, crRate: 3.9, loaFirst: 8000, loaRate: 3, loaOption: 18000, loaRent: 0, km: 15000, resPct: 45, fuelOn: false, fuel: 150 });
+  start: nextMay(), buy: false, oldSale: 0, oldTrade: 0, n: 48, apport: 8000, crRate: 3.9, loaFirst: 8000, loaRate: 3, loaOption: 18000, loaRent: 0, km: 15000, resPct: 45, fuelOn: false, fuel: 150 });
 function CAR() {
   const d = CARDEF(); if (!S.car || typeof S.car !== 'object' || Array.isArray(S.car)) S.car = {}; const c = S.car;
   for (const k of Object.keys(d)) if (c[k] === undefined) c[k] = d[k];
   ['ev', 'ceeOn', 'battEu', 'fuelOn', 'buy'].forEach(k => { c[k] = c[k] === true; }); c.start = /^\d{4}-\d{2}$/.test(c.start || '') ? c.start : nextMay();
   c.price = nn(c.price, 0, 1e7); c.persons = Math.round(nn(c.persons, 1, 12)); c.rfr = nn(c.rfr, 0, 1e7); c.batt = nn(c.batt, 0, 2000); c.ceeOver = nn(c.ceeOver, 0, 50000);
   c.n = Math.round(nn(c.n, 6, 120)); c.apport = nn(c.apport, 0, 1e7); c.crRate = nn(c.crRate, 0, 25); c.loaFirst = nn(c.loaFirst, 0, 1e7); c.loaRate = nn(c.loaRate, 0, 25);
-  c.loaOption = nn(c.loaOption, 0, 1e7); c.loaRent = nn(c.loaRent, 0, 1e5); c.km = nn(c.km, 0, 100000); c.resPct = nn(c.resPct, 0, 100); c.fuel = nn(c.fuel, 0, 5000);
+  c.loaOption = nn(c.loaOption, 0, 1e7); c.loaRent = nn(c.loaRent, 0, 1e5); c.km = nn(c.km, 0, 100000); c.oldSale = nn(c.oldSale, 0, 1e7); c.oldTrade = nn(c.oldTrade, 0, 1e7); c.resPct = nn(c.resPct, 0, 100); c.fuel = nn(c.fuel, 0, 5000);
   return c;
 }
 const CARPRE = {
+  loa36: { price: 43684, ev: true, ceeOn: true, ceeOver: 5700, n: 36, loaFirst: 5700, loaRate: 0, loaOption: 24186, loaRent: 397, km: 15000, oldSale: 5000, oldTrade: 1000 },
   loa: { price: 43684, ev: false, ceeOn: false, n: 48, loaFirst: 9200, loaRate: 0.99, loaOption: 19867, loaRent: 336, km: 15000 },
   c60: { price: 43684, ev: false, ceeOn: false, n: 60, apport: 12957, crRate: 0 },
   c72: { price: 43684, ev: false, ceeOn: false, n: 72, apport: 12957, crRate: 0.99 },
@@ -40,17 +41,19 @@ function carCalc(c) {
   const L2 = Object.assign({ name: buy ? 'LOA, je rends' : 'LLD (restitution)', paid: loaRent, interest: null, back: 0 }, lbase);
   const list = buy || true ? [cash, cred, L1, ...(buy ? [L2] : [])] : [];
   if (!buy) { L1.name = 'LLD (restitution)'; L1.paid = loaRent; L1.interest = null; L1.back = 0; }
-  list.forEach(x => { x.net = x.paid + x.lost - x.back - (c.fuelOn ? c.fuel * n : 0); x.month = x.net / n; });
+  list.forEach(x => { x.net = x.paid + x.lost - x.back - (c.oldSale + c.oldTrade) - (c.fuelOn ? c.fuel * n : 0); x.month = x.net / n; });
   return { list, P, prime, resale, fin, rent, rentCalc: !(c.loaRent > 0) };
 }
 function renderCarForms() {
   const box = $('#carF'); if (!box) return; const c = CAR(), P = ceePrime(c);
   box.innerHTML = `<div class="sub">Exemples d’offres à reproduire (prix, durée, apport, taux)</div>
-  <div class="chips"><button class="btn" data-act="carpre" data-k="loa">LOA 48 mois, 0,99 %</button><button class="btn" data-act="carpre" data-k="c60">Crédit 60 mois, 0 %</button><button class="btn" data-act="carpre" data-k="c72">Crédit 72 mois, 0,99 %</button><button class="btn" data-act="carpre" data-k="lld">LLD 37 mois</button></div>
+  <div class="chips"><button class="btn" data-act="carpre" data-k="loa36">Mon devis LOA 36 mois</button><button class="btn" data-act="carpre" data-k="loa">LOA 48 mois, 0,99 %</button><button class="btn" data-act="carpre" data-k="c60">Crédit 60 mois, 0 %</button><button class="btn" data-act="carpre" data-k="c72">Crédit 72 mois, 0,99 %</button><button class="btn" data-act="carpre" data-k="lld">LLD 37 mois</button></div>
   <div class="sub">Le véhicule</div>
   <div class="row">${fld('Prix TTC', 'car.price', c.price, { suf: '€', step: 500 })}${fld('Durée', 'car.n', c.n, { suf: 'mois', step: 1, min: 6 })}</div>
   <div class="row">${fld('Valeur de revente à la fin', 'car.resPct', c.resPct, { suf: '% du prix', step: 1 })}${fld('Kilométrage annuel (info LOA)', 'car.km', c.km, { suf: 'km', step: 1000 })}</div>
   ${sw('Inclure les économies de carburant estimées', 'car.fuelOn', c.fuelOn)}${c.fuelOn ? fld('Économie de carburant', 'car.fuel', c.fuel, { suf: '€/mois', step: 10 }) : ''}
+  <div class="sub">Mon ancienne voiture</div>
+  <div class="row">${fld('Vente (particulier)', 'car.oldSale', c.oldSale, { suf: '€', step: 100 })}${fld('Reprise par le vendeur', 'car.oldTrade', c.oldTrade, { suf: '€', step: 100 })}</div>
   <div class="sub">Crédit</div>
   <div class="row">${fld('Apport', 'car.apport', c.apport, { suf: '€', step: 500 })}${fld('Taux débiteur', 'car.crRate', c.crRate, { suf: '%', step: 0.05 })}</div>
   <div class="sub">LOA / LLD</div>
@@ -86,6 +89,7 @@ function renderCar() {
   ${row('Coût du financement', x => `<td>${x.interest === null ? '–' : eur(x.interest)}</td>`)}
   ${row('Intérêts d’épargne perdus', x => `<td>${eur(x.lost)}</td>`)}
   ${row('Revente à la fin', x => `<td>${x.back ? '− ' + eur(x.back) : '–'}</td>`)}
+  ${c.oldSale + c.oldTrade > 0 ? row('Vente de l’ancienne voiture', () => `<td>− ${eur(c.oldSale + c.oldTrade)}</td>`) : ''}
   ${row('<b>Coût net total</b>', x => `<td><b>${eur(x.net)}</b></td>`)}
   ${row('Coût net par mois', x => `<td>${eur(x.month)}</td>`)}
   ${row('Part du revenu', x => `<td>${B.income > 0 && x.rent > 0 ? pc(x.rent / B.income * 100, 0) : '–'}</td>`)}
@@ -109,6 +113,7 @@ function carAdd(kind) {
   if (kind === 'cash') add('Voiture, achat comptant', A.first, 'once', s);
   if (kind === 'cred') { add('Voiture, apport', C.first, 'once', s); add('Voiture, mensualité du crédit', C.rent, 'mois', addMonths(s, 1), addMonths(s, n)); }
   if (kind === 'loa') { add('Voiture, premier loyer majoré', L.first, 'once', s); add('Voiture, loyer', L.rent, 'mois', addMonths(s, 1), addMonths(s, n - 1)); if (c.buy && c.loaOption > 0) add('Voiture, option d’achat', c.loaOption, 'once', addMonths(s, n)); }
+  if (c.oldSale + c.oldTrade > 0 && kind !== 'del') add('Vente et reprise de l’ancienne voiture', -(c.oldSale + c.oldTrade), 'once', s);
   if (c.fuelOn) add('Économie de carburant', -c.fuel, 'mois', s, addMonths(s, n - 1));
   save(); renderBudget(); update();
 }

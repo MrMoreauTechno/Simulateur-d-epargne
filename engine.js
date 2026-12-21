@@ -351,7 +351,7 @@ function simulate(S, scen) {
     const cash = find('cash');
     if (S.auto.on) dispatch(pool + Math.max(0, B.surplus), true);
     else { dispatch(pool, false); if (B.surplus > 0) toCash(B.surplus); }
-    { const need = Math.max(0, -B.surplus) + (B.once || 0); if (need > 0) draw(need); }
+    { const on = B.once || 0, need = Math.max(0, -B.surplus) + Math.max(0, on); if (need > 0) draw(need); if (on < 0) toCash(-on); }
     const lj = find('livretJ');
     if (lj && S.lj.close && monthDate(m) >= new Date(S.lj.date + 'T00:00:00Z')) {
       const tgt = find(S.lj.target === 'pea' ? 'pea' : 'livretA') || cash;
