@@ -283,7 +283,7 @@ function renderBubble() {
     `<p class="muted small" style="margin:0">L'assurance-vie subit la baisse du PEA au prorata de ses unités de compte.</p>`;
 }
 
-function renderAll() { renderAccounts(); renderBudget(); renderRates(); renderTax(); renderBubble(); syncRates(); if (typeof renderXForms === 'function') renderXForms(); if (typeof renderC2Forms === 'function') renderC2Forms(); if (typeof renderGoalForms === 'function') renderGoalForms(); if (typeof renderTForms === 'function') renderTForms(); }
+function renderAll() { renderAccounts(); renderBudget(); renderRates(); renderTax(); renderBubble(); syncRates(); if (typeof renderXForms === 'function') renderXForms(); if (typeof renderC2Forms === 'function') renderC2Forms(); if (typeof renderCarForms === 'function') renderCarForms(); if (typeof renderGoalForms === 'function') renderGoalForms(); if (typeof renderTForms === 'function') renderTForms(); }
 
 function newId() { return 'x' + Math.random().toString(36).slice(2, 7); }
 const TPL = {
@@ -309,7 +309,7 @@ document.addEventListener('input', (e) => {
   if (/\.model\.(agg|per|pick|mode|unit|cur)$/.test(t.dataset.path) && t.tagName === 'SELECT') v = String(t.value);
   if (t.tagName === 'SELECT' && (v === 'true' || v === 'false')) v = v === 'true';
   else if (t.tagName === 'SELECT' && v !== '' && !isNaN(+v)) v = +v;
-  if (!/^(accounts\.\d+\.|charges\.\d+\.|profile\.|tax\.|income\.|bubble\.|lj\.|split\.|auto\.|rates\.|horizon|selYear|netLine|cashSeuil|adv\.|unf\.|skin|c2\.|t\.|x\.|goals\.|showFav|rateCap|lineScen)/.test(t.dataset.path)) return;
+  if (!/^(accounts\.\d+\.|charges\.\d+\.|profile\.|tax\.|income\.|bubble\.|lj\.|split\.|auto\.|rates\.|horizon|selYear|netLine|cashSeuil|adv\.|unf\.|skin|c2\.|car\.|t\.|x\.|goals\.|showFav|rateCap|lineScen)/.test(t.dataset.path)) return;
   setPath(S, t.dataset.path, v);
   const bm = t.dataset.path.match(/^accounts\.(\d+)\.b(Type|Rate|End|After)$/);
   if (bm) { const el = $('#bondInfo-' + bm[1]); if (el) el.innerHTML = bondInfo(S.accounts[+bm[1]]); }

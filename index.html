@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Simulateur d'épargne patrimoniale</title>
-<link rel="stylesheet" href="style.css?v=012">
+<link rel="stylesheet" href="style.css?v=013">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -106,6 +106,8 @@
   <details class="card" id="xCas"><summary><span class="ico">C</span>CASDEN : points et taux d'emprunt réduit<span class="tag">indépendant</span></summary>
     <div class="card-b"><div id="xCasF" style="display:flex;flex-direction:column;gap:10px"></div><div id="xCasO"></div><div class="chart-box sm" style="padding:0"><canvas id="cXCas" role="img" aria-label="Points CASDEN"></canvas></div></div></details>
 
+  <details class="card" id="xCar"><summary><span class="ico">🚗</span>Voiture : comptant, crédit ou LOA, avec prime CEE<span class="tag">indépendant</span></summary>
+    <div class="card-b"><p class="muted small" style="margin:0">Compare l’achat comptant, le crédit et la LOA ou LLD, avec la prime CEE des véhicules électriques. Ne modifie rien d’autre. Calculé à l’ouverture.</p><div id="carF" style="display:flex;flex-direction:column;gap:10px"></div><div id="carO"></div></div></details>
   <details class="card" id="c2"><summary><span class="ico">⚖️</span>Comparatif : plusieurs façons d’épargner<span class="tag">indépendant</span></summary>
     <div class="card-b"><p class="muted small" style="margin:0">Même capital et mêmes versements, répartis de plusieurs façons : rendement, impôts, mauvais scénario et durée adaptée. Calculé à l’ouverture.</p><div id="c2F" style="display:flex;flex-direction:column;gap:10px"></div><div id="c2O"></div></div></details>
   <details class="card" id="plans"><summary><span class="ico">🗺️</span>Plans court, moyen et long terme<span class="tag">indépendant</span></summary>
@@ -117,17 +119,18 @@
 <footer>Outil de simulation à titre informatif, ce n'est pas un conseil en investissement. Taux historiques indicatifs et arrondis. Les performances passées ne préjugent pas des résultats futurs. Les soldes et réglages sont conservés dans ce navigateur.</footer>
 
 <script src="chart.umd.js"></script>
-<script src="engine.js?v=012"></script>
-<script src="catalog.js?v=012"></script>
-<script src="ui.js?v=012"></script>
-<script src="charts.js?v=012"></script>
-<script src="extra.js?v=012"></script>
-<script src="extra2.js?v=012"></script>
-<script src="extra3.js?v=012"></script>
-<script src="extra4.js?v=012"></script>
-<script src="extra5.js?v=012"></script>
-<script src="extra6.js?v=012"></script>
-<script src="extra7.js?v=012"></script>
-<script src="main.js?v=012"></script>
+<script src="engine.js?v=013"></script>
+<script src="catalog.js?v=013"></script>
+<script src="ui.js?v=013"></script>
+<script src="charts.js?v=013"></script>
+<script src="extra.js?v=013"></script>
+<script src="extra2.js?v=013"></script>
+<script src="extra3.js?v=013"></script>
+<script src="extra4.js?v=013"></script>
+<script src="extra5.js?v=013"></script>
+<script src="extra6.js?v=013"></script>
+<script src="extra7.js?v=013"></script>
+<script src="extra8.js?v=013"></script>
+<script src="main.js?v=013"></script>
 </body>
 </html>
