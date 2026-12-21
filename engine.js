@@ -299,8 +299,8 @@ function simulate(S, scen) {
     }
     if (amt > 0) {
       const tg = ['pea', 'cto', 'av'].map(k => [find(k), S.split[k]]).filter(t => t[0] && t[1] > 0);
-      const tot = tg.reduce((s, t) => s + t[1], 0);
-      if (tot > 0) tg.forEach(t => add(t[0], amt * t[1] / tot)); else add(cash, amt);
+      const tot = tg.reduce((s, t) => s + t[1], 0), k = tot > 100 ? 100 / tot : 1;
+      if (tot > 0) { tg.forEach(t => add(t[0], amt * t[1] * k / 100)); add(cash, amt * (1 - Math.min(100, tot) / 100)); } else add(cash, amt);
     }
   };
   for (let m = 1; m <= N; m++) {

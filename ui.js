@@ -215,6 +215,10 @@ function renderAccounts() {
   refreshModels();
 }
 
+function splitRest() {
+  const el = $('#splitRest'); if (!el) return; const t = ['pea', 'cto', 'av'].reduce((s, k) => s + (+S.split[k] || 0), 0);
+  el.textContent = t < 100 ? `Total ${Math.round(t)} % : les ${Math.round(100 - t)} % restants vont sur le compte courant, au-dessus du seuil.` : t > 100 ? `Total ${Math.round(t)} % : ramené à 100 %.` : 'Total 100 %.';
+}
 function renderBudget() {
   $('#budgetIn').innerHTML = `<div class="row">${fld('Revenu socle net', 'income.base', S.income.base, { suf: '€/mois', step: 10 })}
     <div class="fld"><span>HSE / HSA / primes</span>${STATUTS[S.profile.status].noPrimes ? '<span class="muted small">Non applicable (allocation chômage)</span>' : sw('Inclure', 'income.primesOn', S.income.primesOn)}</div></div>
@@ -231,8 +235,9 @@ function renderBudget() {
     <div class="row">${fld('Montant annuel', 'unf.amount', S.unf.amount, { suf: '€/an', step: 100 })}${sel('Repère', 'unf.preset', [1000, 2000, 3600].includes(+S.unf.amount) ? S.unf.amount : '', [['', 'Personnalisé'], [1000, 'Base retenue : 1 000 €'], [2000, 'Moyenne d’enquête : 2 000 €'], [3600, 'Année difficile : 3 600 €']])}</div>
     <p class="muted small" style="margin:0">Repères : une enquête de 2016 donnait environ 2 000 € d'imprévus par an et par personne concernée, et une autre a mesuré 3 624 € en 2020, année de crise. Ces chiffres sont anciens et très variables : ajustez-les. La provision est ajoutée à vos charges lissées, donc elle réduit le surplus à répartir.</p>`;
   $('#autoBox').innerHTML = `${sw('Répartition automatique du surplus', 'auto.on', S.auto.on)}
-    <p class="muted small" style="margin:0">Ordre : trésorerie jusqu'au seuil, Livret A jusqu'au plafond, puis le reste selon la clé ci-dessous.</p>
-    <div class="row" style="grid-template-columns:repeat(3,1fr)">${['pea', 'cto', 'av'].map(k => fld(k === 'av' ? 'Assurance-vie' : k.toUpperCase(), 'split.' + k, S.split[k], { suf: '%', step: 5 })).join('')}</div>`;
+    <p class="muted small" style="margin:0">Ordre : trésorerie jusqu'au seuil, Livret A jusqu'au plafond, puis le reste selon la clé ci-dessous. Si le total est inférieur à 100 %, la part restante va sur le compte courant, au-dessus du seuil de sécurité.</p>
+    <div class="row" style="grid-template-columns:repeat(3,1fr)">${['pea', 'cto', 'av'].map(k => fld(k === 'av' ? 'Assurance-vie' : k.toUpperCase(), 'split.' + k, S.split[k], { suf: '%', step: 5 })).join('')}</div><div class="muted small" id="splitRest"></div>`;
+  splitRest();
 }
 
 function renderRates() {
@@ -320,6 +325,7 @@ document.addEventListener('input', (e) => {
   if (t.dataset.path === 'unf.preset') { if (v !== '' && +v > 0) { S.unf.amount = +v; renderBudget(); } }
   if (t.dataset.path === 'showFav') { if (!S.showFav && S.lineScen === 'favorable') S.lineScen = 'central'; renderAccounts(); }
   if (/\.model\.(mode|agg)$/.test(t.dataset.path)) renderAccounts();
+  if (/^split\./.test(t.dataset.path)) splitRest();
   if (/\.model\./.test(t.dataset.path)) refreshModels();
   const lm = t.dataset.path.match(/^accounts\.(\d+)\.detail\.(\d+)\.(qty|price|pru|gain|amount)$/);
   if (lm) {
