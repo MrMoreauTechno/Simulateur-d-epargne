@@ -48,7 +48,7 @@ function defaultState() {
       { id: 'cash', name: 'Compte courant / Trésorerie', kind: 'cash', balance: 500, monthly: 0, rateClass: 'custom', customRate: 0, risk: 'secure', env: 'Trésorerie', taxKind: 'none', color: '#8A94A6' },
       { id: 'livretA', name: 'Livret A', kind: 'livretA', balance: 5000, monthly: 0, cap: 22950, rateClass: 'livret', risk: 'secure', env: 'Livrets', taxKind: 'none', color: '#2F80ED' },
       { id: 'livretJ', name: 'Livret Jeune', kind: 'livretJ', balance: 1000, monthly: 0, rateClass: 'livret', risk: 'secure', env: 'Livrets', taxKind: 'none', color: '#56CCF2' },
-      { id: 'pea', name: 'PEA (Trade Republic)', kind: 'pea', balance: 3000, monthly: 150, rateClass: 'monde', risk: 'dynamic', env: 'PEA', taxKind: 'pea', color: '#27AE60',
+      { id: 'pea', name: 'PEA (Trade Republic)', kind: 'pea', balance: 3000, monthly: 150, capV: 150000, rateClass: 'monde', risk: 'dynamic', env: 'PEA', taxKind: 'pea', color: '#27AE60',
         sumLines: true, detail: [{ name: 'Schneider Electric', amount: 600 }, { name: 'Air Liquide', amount: 600 }, { name: 'PEA Global', amount: 1200 }, { name: 'MSCI Emerging Markets', amount: 600 }] },
       { id: 'cto', name: 'CTO (Trade Republic)', kind: 'cto', balance: 500, monthly: 50, rateClass: 'tech', risk: 'tech', env: 'CTO', taxKind: 'pfu', color: '#9B51E0',
         sumLines: true, detail: [{ name: 'NVIDIA', amount: 300 }, { name: 'Anthropic', amount: 200 }] },
@@ -289,6 +289,7 @@ function simulate(S, scen) {
     if (x.lines) { const tot = x.lines.reduce((t, l) => t + l.v, 0), tg = x.lines.filter(l => !l.liquid); if (tot > 0 && c > 0) x.lines.forEach(l => { l.v += c * l.v / tot; }); else (tg[0] || x.lines[0]).v += c; }
   };
   const add = (x, c) => { if (x && c > 0) credit(x, c); return c > 0 && x ? c : 0; };
+  const roomOf = (x) => Math.max(0, Math.min(x.a.cap ? x.a.cap - x.v : Infinity, +x.a.capV > 0 ? x.a.capV - x.b : Infinity));
   const toCash = (amt) => {
     const cash = find('cash'); if (!cash || amt <= 0) return;
     const mx = +S.cashMax > 0 ? +S.cashMax : Infinity, a1 = Math.min(amt, Math.max(0, mx - cash.v)); add(cash, a1);
@@ -307,7 +308,7 @@ function simulate(S, scen) {
     if (amt > 0) {
       const seen = new Set(), tg = Object.entries(S.split || {}).map(([k, w]) => [A.find(x => x.open && x.a.id === k) || find(k), +w]).filter(t => t[0] && t[1] > 0 && t[0].a.kind !== 'cash' && !seen.has(t[0]) && seen.add(t[0]));
       const tot = tg.reduce((s, t) => s + t[1], 0), k = tot > 100 ? 100 / tot : 1; let back = 0;
-      tg.forEach(t => { const sh = amt * t[1] * k / 100, room = t[0].a.cap ? Math.max(0, t[0].a.cap - t[0].v) : Infinity, put = Math.min(sh, room); add(t[0], put); back += sh - put; });
+      tg.forEach(t => { const sh = amt * t[1] * k / 100, room = roomOf(t[0]), put = Math.min(sh, room); add(t[0], put); back += sh - put; });
       toCash(amt * (1 - Math.min(100, tot) / 100) + back);
     }
   };
@@ -324,7 +325,7 @@ function simulate(S, scen) {
     A.forEach(x => {
       let c = +x.a.monthly || 0;
       if (!x.open || c <= 0) return;
-      if (x.a.cap) { const room = Math.max(0, x.a.cap - x.v); if (c > room) { pool += c - room; c = room; } }
+      { const rm = roomOf(x); if (c > rm) { pool += c - rm; c = rm; } }
       credit(x, c);
     });
     const cash = find('cash');
