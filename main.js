@@ -90,6 +90,7 @@ function update() {
   S.horizon = Math.min(20, Math.max(1, S.horizon | 0)); S.selYear = Math.min(S.horizon, Math.max(1, S.selYear | 0));
   S.bubble.year = Math.min(S.bubble.year, S.horizon);
   save();
+  try { S.accounts.forEach((a, i) => allocSummary(i)); } catch (e) {}
   if (window.claude && window.claude.hot) window.claude.hot.snapshot(() => ({ S }));
   setRateCap(S.rateCap);
   std = simulate(S, 'std'); bul = S.mode === 'std' ? null : simulate(S, 'bulle');

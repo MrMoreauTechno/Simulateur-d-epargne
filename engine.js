@@ -263,7 +263,7 @@ function freePlan(d, end) {
 function lineSpec(a, S) {
   if ((a.kind !== 'pea' && a.kind !== 'cto') || !Array.isArray(a.detail)) return null;
   const L = a.detail.filter(d => (+d.amount || 0) > 0);
-  return L.length && L.some(d => d.liquid || +d.fn > 0 || lineGrowth(d, S.lineScen) !== null) ? L : null;
+  return L.length && L.some(d => d.liquid || +d.fn > 0 || +d.alloc > 0 || lineGrowth(d, S.lineScen) !== null) ? L : null;
 }
 function pruBasis(a) {
   if ((a.kind !== 'pea' && a.kind !== 'cto') || !Array.isArray(a.detail)) return +a.balance || 0;
@@ -286,7 +286,7 @@ function simulate(S, scen) {
     if (spec) {
       const tot = spec.reduce((t, l) => t + (+l.amount || 0), 0);
       names = spec.map(l => l.name);
-      lines = spec.map(l => ({ ev: freeEvents(l, monthDate(N)), mult: (1 + freeK(l) / Math.max(1, +l.fn || 1)) / (1 + 1 / Math.max(1, +l.fn || 1)), v: bal * (+l.amount || 0) / tot, liquid: !!l.liquid, rate: lineGrowth(l, S.lineScen) !== null ? lineGrowth(l, S.lineScen) / 100 : (l.liquid ? 0 : rate) }));
+      lines = spec.map(l => ({ ev: freeEvents(l, monthDate(N)), mult: (1 + freeK(l) / Math.max(1, +l.fn || 1)) / (1 + 1 / Math.max(1, +l.fn || 1)), v: bal * (+l.amount || 0) / tot, al: Math.max(0, +l.alloc || 0), liquid: !!l.liquid, rate: lineGrowth(l, S.lineScen) !== null ? lineGrowth(l, S.lineScen) / 100 : (l.liquid ? 0 : rate) }));
     }
     return { a, v: bal, b: pruBasis(a), rate, open: true, drop: d, extra, lines, names };
   });
@@ -294,7 +294,7 @@ function simulate(S, scen) {
   const res = { N, accs: A.map(x => ({ id: x.a.id, vals: [x.v], basis: [x.b], tax: [taxAt(S, x.a, x.v, x.b, 0)], names: x.names, lineVals: x.lines ? [x.lines.map(l => l.v)] : null })) };
   const credit = (x, c) => {
     x.v += c; x.b += c;
-    if (x.lines) { const tot = x.lines.reduce((t, l) => t + l.v, 0), tg = x.lines.filter(l => !l.liquid); if (tot > 0 && c > 0) x.lines.forEach(l => { l.v += c * l.v / tot; }); else (tg[0] || x.lines[0]).v += c; }
+    if (x.lines) { const tot = x.lines.reduce((t, l) => t + l.v, 0), ta = x.lines.reduce((t, l) => t + (l.al || 0), 0), tg = x.lines.filter(l => !l.liquid); if (ta > 0 && c > 0) x.lines.forEach(l => { l.v += c * (l.al || 0) / ta; }); else if (tot > 0 && c > 0) x.lines.forEach(l => { l.v += c * l.v / tot; }); else (tg[0] || x.lines[0]).v += c; }
   };
   const add = (x, c) => { if (x && c > 0) credit(x, c); return c > 0 && x ? c : 0; };
   const roomOf = (x) => Math.max(0, Math.min(x.a.cap ? x.a.cap - x.v : Infinity, +x.a.capV > 0 ? x.a.capV - x.b : Infinity));
@@ -381,4 +381,15 @@ function bubbleImpact(S, std, bul) {
   return { euros, years: euros / avgGain, netEuros: std.net[N] - bul.net[N] };
 }
 
-if (typeof module !== 'undefined') module.exports = { setRateCap, freeEvents, freePlan, finInfo, modelInfo, lineGrowth, estimateIR, irRate, defaultState, simulate, budget, taxAt, bubbleImpact, accRate, PRESETS, TAX, monthDate };
+// Versement mensuel moyen estimé d'un compte : versement fixe + part du surplus (hors plafonds), pour l'affichage.
+function monthlyFlow(S, a) {
+  const B = budget(S); let m = +a.monthly || 0;
+  if (S.auto && S.auto.on && B.surplus > 0) {
+    const sp = S.split || {}; let w = 0;
+    Object.keys(sp).forEach(k => { const t = S.accounts.find(x => x.id === k) || S.accounts.find(x => x.kind === k); if (t === a) w += +sp[k] || 0; });
+    m += B.surplus * Math.min(100, w) / 100;
+  }
+  return m;
+}
+
+if (typeof module !== 'undefined') module.exports = { monthlyFlow, setRateCap, freeEvents, freePlan, finInfo, modelInfo, lineGrowth, estimateIR, irRate, defaultState, simulate, budget, taxAt, bubbleImpact, accRate, PRESETS, TAX, monthDate };

@@ -37,7 +37,7 @@ function validate(s) {
     a.capV = a.capV === undefined && a.kind === 'pea' ? 150000 : Math.min(1e9, Math.max(0, +a.capV || 0));
     if (a.kind === 'av') { a.ucShare = Math.min(100, Math.max(0, a.ucShare || 0)); }
     if (a.detail && !Array.isArray(a.detail)) a.detail = [];
-    (a.detail || []).forEach(x => { x.fn = Math.min(1000, Math.max(0, Math.round(+x.fn) || 0)); x.fe = Math.min(10, Math.max(1, Math.round(+x.fe) || 2)); x.fl = /^\d{4}-\d{2}-\d{2}$/.test(x.fl || '') ? x.fl : ''; x.fy = x.fy === true; });
+    (a.detail || []).forEach(x => { x.fn = Math.min(1000, Math.max(0, Math.round(+x.fn) || 0)); x.fe = Math.min(10, Math.max(1, Math.round(+x.fe) || 2)); x.fl = /^\d{4}-\d{2}-\d{2}$/.test(x.fl || '') ? x.fl : ''; x.fy = x.fy === true; x.alloc = Math.min(100, Math.max(0, +x.alloc || 0)); });
   });
   s.unf = Object.assign({ on: false, amount: 1000 }, s.unf); s.unf.on = s.unf.on === true; s.unf.amount = Math.min(50000, Math.max(0, +s.unf.amount || 0));
   s.cashMax = Math.min(1e7, Math.max(0, +s.cashMax || 0)); s.cashTo = pick(s.cashTo, ['livretA', 'pea', 'cto', 'av', 'obl'], 'livretA');
@@ -125,7 +125,15 @@ function freeSummary(d) {
   return pl.map(p => `<div class="small">${f(p.t)} : <b>+${p.add}</b> action${p.add > 1 ? 's' : ''}${+d.qty > 0 ? ` (total ${p.qty}${p.pru ? ', PRU ' + nb(p.pru) + ' €' : ''})` : ''}, rompu ${nb(p.rompu)} action en espèces</div>`).join('') +
     `<div class="small muted">Le cours baisse d’autant : la valeur de la ligne ne change pas, sauf la majoration nominatif. Date et rythme futurs non garantis. Rompus et dividendes non simulés.</div>`;
 }
+function allocSummary(i) {
+  const a = S.accounts[i], el = $('#alloc-' + i); if (!el) return;
+  const L = (a.detail || []).filter(d => +d.alloc > 0), tot = L.reduce((t, d) => t + (+d.alloc || 0), 0), m = monthlyFlow(S, a);
+  if (!L.length) { el.innerHTML = `<b>Répartition des versements</b><div class="small muted">Vide = vos versements (${eur(m)}/mois) sont répartis au prorata de la valeur actuelle de chaque ligne. Saisissez des % pour choisir où va chaque euro.</div>`; return; }
+  const rows = L.map(d => { const x = m * (+d.alloc) / tot, q = +d.price > 0 ? x / d.price : 0; return `<div class="small">${esc(d.name || 'Ligne')} : ${pc(+d.alloc / tot * 100, 0)} → <b>${eur(x, 2)}</b>/mois${q > 0 ? ` (≈ ${(Math.round(q * 100) / 100).toLocaleString('fr-FR')} titre${q >= 2 ? 's' : ''} au cours actuel)` : ''}</div>`; }).join('');
+  el.innerHTML = `<b>Répartition des versements</b><div class="small muted">Versement mensuel estimé du compte : ${eur(m, 2)} (versement fixe + part du surplus${Math.abs(tot - 100) > 0.01 ? ` ; vos % totalisent ${Math.round(tot * 10) / 10} %, ils sont ramenés à 100 %` : ''}). Les lignes sans % ne reçoivent rien de neuf.</div>${rows}`;
+}
 function refreshModels() {
+  S.accounts.forEach((a, i) => allocSummary(i));
   S.accounts.forEach((a, i) => (a.detail || []).forEach((d, j) => { const el = $(`#free-${i}-${j}`); if (el) el.innerHTML = freeSummary(d); })); S.accounts.forEach((a, i) => (a.detail || []).forEach((d, j) => { const el = $(`#mres-${i}-${j}`); if (el && d.model) el.innerHTML = modelSummary(d); })); }
 
 const gainOf = (d) => { const c = (+d.qty > 0 && +d.pru > 0) ? d.qty * d.pru : lnum(d.cost); return c === null || c === undefined || !(+d.amount > 0) ? null : Math.round((d.amount - c) * 100) / 100; };
@@ -139,7 +147,8 @@ function detailEditor(i, a) {
       <label class="fld"><span>PRU (€)</span><input class="in" type="number" min="0" step="any" data-path="${P}${j}.pru" value="${d.pru ?? ''}" placeholder="0"></label>
       <label class="fld"><span>Cours actuel (€)</span><input class="in" type="number" min="0" step="any" data-path="${P}${j}.price" value="${d.price ?? ''}" placeholder="0"></label>
       <label class="fld"><span>Gain / perte (€)</span><input class="in" type="number" step="any" data-path="${P}${j}.gain" value="${gainOf(d) ?? ''}" placeholder="–"></label></div>
-      <div class="row3"><label class="fld"><span>Croissance %/an</span><input class="in" type="number" step="0.1" data-path="${P}${j}.rate" value="${d.rate ?? ''}" placeholder="auto"></label></div>
+      <div class="row3"><label class="fld"><span>Croissance %/an</span><input class="in" type="number" step="0.1" data-path="${P}${j}.rate" value="${d.rate ?? ''}" placeholder="auto"></label>
+      <label class="fld"><span>% de mes versements</span><input class="in" type="number" min="0" max="100" step="1" data-path="${P}${j}.alloc" value="${d.alloc || ''}" placeholder="auto"></label></div>
       <label class="chk"><input type="checkbox" data-path="${P}${j}.liquid" ${d.liquid ? 'checked' : ''}> Ligne de liquidités (non touchée par la bulle)</label>
       <details class="mdl" data-k="f${i}-${j}"><summary>Actions gratuites <span class="tag">${+d.fn > 0 ? '1 pour ' + (+d.fn) : 'aucune'}</span></summary><div class="mdl-b">
         <div class="row4"><label class="fld"><span>1 gratuite pour…</span><input class="in" type="number" min="0" step="1" data-path="${P}${j}.fn" value="${d.fn || ''}" placeholder="0 = aucune"></label>
@@ -148,7 +157,7 @@ function detailEditor(i, a) {
         <label class="chk"><input type="checkbox" data-path="${P}${j}.fy" ${d.fy ? 'checked' : ''}> Titres au nominatif depuis 2 années civiles pleines (+10 %)</label>
         <div class="mres" id="free-${i}-${j}"></div></div></details>${d.model ? modelEditor(i, j, d) : ''}` : ''}</div>`).join('');
   const sum = (a.detail || []).reduce((t, d) => t + (+d.amount || 0), 0);
-  return `<div class="sub">Lignes ${amt ? '(valeur actuelle, PRU, croissance)' : '(poids)'}</div>${amt ? `<p class="muted small" style="margin:0">Valeur actuelle = quantité × cours du jour. Le PRU sert à calculer vos plus-values (donc l'impôt). Croissance vide = taux du compte.</p>` : ''}${rows}<button class="btn ghost" data-act="addDet" data-i="${i}">+ Ligne</button>` +
+  return `<div class="sub">Lignes ${amt ? '(valeur actuelle, PRU, croissance)' : '(poids)'}</div>${amt ? `<p class="muted small" style="margin:0">Valeur actuelle = quantité × cours du jour. Le PRU sert à calculer vos plus-values (donc l'impôt). Croissance vide = taux du compte.</p>` : ''}${rows}<button class="btn ghost" data-act="addDet" data-i="${i}">+ Ligne</button>` + (amt ? `<div class="callout" id="alloc-${i}"></div>` : '') +
     (amt ? sw('Solde du compte = somme des lignes', `accounts.${i}.sumLines`, a.sumLines) + `<div class="muted small">Total des lignes : <b id="sum-${i}">${eur(sum, 2)}</b></div>` : '');
 }
 function syncSum(i) {
@@ -333,7 +342,7 @@ document.addEventListener('input', (e) => {
   const cm = t.dataset.path.match(/^accounts\.(\d+)\.detail\.(\d+)\.name$/);
   if (cm && /^air liquide$/i.test(v)) { const d0 = S.accounts[+cm[1]].detail[+cm[2]]; if (!d0.fn) { d0.fn = 10; d0.fl = '2026-06-10'; d0.fe = 2; renderAccounts(); } }
   if (cm) { const c = CATALOG.find(x => x.n === v), d = S.accounts[+cm[1]].detail[+cm[2]]; if (c && d.model) { if (c.seed && !d.model.sources.length) { d.model.sources = c.seed.map(s => Object.assign({}, s)); d.model.mode = 'hist'; } renderAccounts(); } }
-  if (/\.detail\.\d+\.f[nley]$/.test(t.dataset.path)) refreshModels();
+  if (/\.detail\.\d+\.(f[nley]|alloc)$/.test(t.dataset.path)) refreshModels();
   if (t.dataset.path === 'unf.preset') { if (v !== '' && +v > 0) { S.unf.amount = +v; renderBudget(); } }
   if (t.dataset.path === 'showFav') { if (!S.showFav && S.lineScen === 'favorable') S.lineScen = 'central'; renderAccounts(); }
   if (/\.model\.(mode|agg)$/.test(t.dataset.path)) renderAccounts();
