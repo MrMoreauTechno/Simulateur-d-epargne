@@ -298,6 +298,11 @@ function simulate(S, scen) {
   };
   const add = (x, c) => { if (x && c > 0) credit(x, c); return c > 0 && x ? c : 0; };
   const roomOf = (x) => Math.max(0, Math.min(x.a.cap ? x.a.cap - x.v : Infinity, +x.a.capV > 0 ? x.a.capV - x.b : Infinity));
+  const spill = (x, amt) => {
+    if (!(amt > 0) || !x.a.capGo) return amt;
+    const d = A.find(y => y.open && y !== x && (y.a.id === (x.a.capTo || 'cto') || y.a.kind === (x.a.capTo || 'cto')));
+    if (!d) return amt; const put = Math.min(amt, roomOf(d)); add(d, put); return amt - put;
+  };
   const toCash = (amt) => {
     const cash = find('cash'); if (!cash || amt <= 0) return;
     const mx = +S.cashMax > 0 ? +S.cashMax : Infinity, a1 = Math.min(amt, Math.max(0, mx - cash.v)); add(cash, a1);
@@ -318,7 +323,7 @@ function simulate(S, scen) {
     if (amt > 0) {
       const seen = new Set(), tg = Object.entries(S.split || {}).map(([k, w]) => [A.find(x => x.open && x.a.id === k) || find(k), +w]).filter(t => t[0] && t[1] > 0 && t[0].a.kind !== 'cash' && !seen.has(t[0]) && seen.add(t[0]));
       const tot = tg.reduce((s, t) => s + t[1], 0), k = tot > 100 ? 100 / tot : 1; let back = 0;
-      tg.forEach(t => { const sh = amt * t[1] * k / 100, room = roomOf(t[0]), put = Math.min(sh, room); add(t[0], put); back += sh - put; });
+      tg.forEach(t => { const sh = amt * t[1] * k / 100, room = roomOf(t[0]), put = Math.min(sh, room); add(t[0], put); back += spill(t[0], sh - put); });
       toCash(amt * (1 - Math.min(100, tot) / 100) + back);
     }
   };
@@ -345,7 +350,7 @@ function simulate(S, scen) {
     A.forEach(x => {
       let c = +x.a.monthly || 0;
       if (!x.open || c <= 0) return;
-      { const rm = roomOf(x); if (c > rm) { pool += c - rm; c = rm; } }
+      { const rm = roomOf(x); if (c > rm) { pool += spill(x, c - rm); c = rm; } }
       credit(x, c);
     });
     const cash = find('cash');

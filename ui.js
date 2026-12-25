@@ -34,6 +34,7 @@ function validate(s) {
     a.id = String(a.id).replace(/[^\w-]/g, '').slice(0, 20) || newId();
     if (a.kind === 'obl') { a.bType = pick(a.bType, ['fixe', 'etat', 'ent'], 'etat'); a.bAfter = pick(a.bAfter, ['livretA', 'cash', 'pea'], 'livretA'); a.bEnd = /^\d{4}-\d{2}-\d{2}$/.test(a.bEnd || '') ? a.bEnd : ''; a.bRate = Math.min(30, Math.max(0, +a.bRate || 0)); }
     if (a.casden) { a.sw = a.sw === true; a.swMin = a.swMin === undefined ? 300 : Math.min(1e7, Math.max(0, +a.swMin || 0)); a.swPct = a.swPct === undefined ? 80 : Math.min(100, Math.max(0, +a.swPct || 0)); a.swOn = pick(a.swOn, ['solde', 'surplus'], 'solde'); }
+    a.capGo = a.capGo === true; a.capTo = ['cto','av','obl','livretA'].includes(a.capTo) ? a.capTo : 'cto';
     a.capV = a.capV === undefined && a.kind === 'pea' ? 150000 : Math.min(1e9, Math.max(0, +a.capV || 0));
     if (a.kind === 'av') { a.ucShare = Math.min(100, Math.max(0, a.ucShare || 0)); }
     if (a.detail && !Array.isArray(a.detail)) a.detail = [];
@@ -200,7 +201,7 @@ function accountBody(a, i) {
   if (a.cap !== undefined) h += fld('Plafond de dépôt', p + 'cap', a.cap, { suf: '€', step: 50 }) + `<p class="muted small" style="margin:0">Au-delà du plafond, les versements sont redirigés. Les intérêts capitalisés peuvent le dépasser. Mettre 0 pour ne pas plafonner.</p>`;
   if (a.kind === 'livretJ') h += sw('Clôture programmée (25 ans)', 'lj.close', S.lj.close) +
     `<div class="row">${fld('Date de clôture', 'lj.date', S.lj.date, { type: 'date' })}${sel('Transfert vers', 'lj.target', S.lj.target, [['livretA', 'Livret A'], ['pea', 'PEA']])}</div>`;
-  if (a.kind === 'pea') h += fld('Plafond des versements (0 = aucun)', p + 'capV', a.capV || 0, { suf: '€', step: 1000 }) + `<p class="muted small" style="margin:0">Le plafond légal porte sur les sommes versées, pas sur la valeur : les gains ne comptent pas. Au-delà, les versements sont redirigés selon vos cases de répartition.</p>` + fld('Date d’ouverture du PEA (à renseigner)', 'tax.peaOpen', S.tax.peaOpen, { type: 'date' }) + `<div id="peaInfo" class="callout ok">${peaFiscal().html}</div><button class="btn primary" data-act="openPea">Ouvrir le visuel PEA</button>` + detailEditor(i, a);
+  if (a.kind === 'pea') h += fld('Plafond des versements (0 = aucun)', p + 'capV', a.capV || 0, { suf: '€', step: 1000 }) + `<p class="muted small" style="margin:0">Le plafond légal porte sur les sommes versées, pas sur la valeur : les gains ne comptent pas. Au-delà, le PEA ne reçoit plus rien et continue seulement de produire des intérêts.</p>` + sw('Plafond atteint : continuer les versements sur un autre compte', p + 'capGo', a.capGo) + (a.capGo ? sel('Compte de report', p + 'capTo', [['cto', 'CTO'], ['av', 'Assurance-vie'], ['obl', 'Obligataire'], ['livretA', 'Livret A']], a.capTo || 'cto') : '') + fld('Date d’ouverture du PEA (à renseigner)', 'tax.peaOpen', S.tax.peaOpen, { type: 'date' }) + `<div id="peaInfo" class="callout ok">${peaFiscal().html}</div><button class="btn primary" data-act="openPea">Ouvrir le visuel PEA</button>` + detailEditor(i, a);
   if (a.casden) h += `<div class="sub">Bascule du surplus vers le compte courant</div>` + sw('Activer la bascule', p + 'sw', a.sw) +
     `<div class="row">${sel('Se déclenche quand', p + 'swOn', a.swOn || 'solde', [['solde', 'le solde de ce compte dépasse'], ['surplus', 'le surplus mensuel dépasse']])}${fld('Seuil', p + 'swMin', a.swMin ?? 300, { suf: '€', step: 50 })}</div>` + fld('Part du surplus envoyée au compte courant', p + 'swPct', a.swPct ?? 80, { suf: '%', step: 5 }) +
     `<p class="muted small" style="margin:0">Au-dessus du seuil, cette part du surplus va sur le compte courant (dans la limite de son plafond), le reste suit la répartition habituelle. Actif seulement avec la répartition automatique.</p>`;
@@ -345,7 +346,7 @@ document.addEventListener('input', (e) => {
   if (/\.detail\.\d+\.(f[nley]|alloc)$/.test(t.dataset.path)) refreshModels();
   if (t.dataset.path === 'unf.preset') { if (v !== '' && +v > 0) { S.unf.amount = +v; renderBudget(); } }
   if (t.dataset.path === 'showFav') { if (!S.showFav && S.lineScen === 'favorable') S.lineScen = 'central'; renderAccounts(); }
-  if (/\.model\.(mode|agg)$/.test(t.dataset.path)) renderAccounts();
+  if (/\.model\.(mode|agg)$/.test(t.dataset.path) || /\.capGo$/.test(t.dataset.path)) renderAccounts();
   if (t.dataset.path === 'house.kind') renderHouseForms();
   if (/^split\./.test(t.dataset.path)) splitRest();
   if (/^charges\.\d+\.freq$/.test(t.dataset.path)) renderBudget();
